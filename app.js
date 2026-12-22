@@ -100,7 +100,7 @@ const loreCard = x => `<details class="lore"><summary><h3>${esc(x.t)}</h3>${x.w 
   ${(x.pl || []).some(id => PNAME[id]) ? `<div class="lore-pl"><span>Sulla mappa:</span>${x.pl.filter(id => PNAME[id]).map(id => `<button type="button" data-poi="${esc(id)}">${esc(PNAME[id])}</button>`).join('')}</div>` : ''}
   <small>Fonti: ${(x.src || []).map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.n)}</a>`).join(' · ')}${x.v === 1 ? ` · <em>${V1(x.src)}</em>` : ''}</small></details>`;
 const loreBlock = L => Object.keys(LT).map(k => { const g = L.filter(x => (LT[x.tp] ? x.tp : 'storia') === k); return g.length ? `<div class="group is-sub">${LT[k]} · ${g.length}</div>${g.map(loreCard).join('')}` : ''; }).join('');
-const loreHit = t => { const n = t.trim().toLowerCase(); return n && n[0] !== '#' ? LORE.filter(x => (x.t + ' ' + x.x + ' ' + (x.w || '')).toLowerCase().includes(n)) : []; };
+const loreHit = t => { const n = t.trim().toLowerCase(); if (!n || n[0] === '#') return []; const F = find(n); return F.win || !F.toks.length ? [] : LORE.filter(x => { const txt = nrm(x.t + ' ' + x.x + ' ' + (x.w || '')); return F.toks.every(k => txt.includes(k)); }); };
 const PLACES = (window.SF_POI || []).map(x => ({ id: x.id, c: 'poi', t: x.t, s: 0, e: Infinity, p: x.p, a: x.a || x.p, ll: [x.lon, x.lat], d: x.d, g: 0, tag: (PC[x.k] || {}).n || x.tag, art: x.art || (PC[x.k] || {}).art, pic: x.pic, srcs: x.src, own: true,
   pk: x.k, r: x.r || 2, fur: x.fur, st: x.st, wn: x.wn, nt: x.nt, web: x.web, v: x.v, fam: KFAM[x.k] || 'storia', sh: FAM[KFAM[x.k] || 'storia'].sh, col: FAM[KFAM[x.k] || 'storia'].col }));
 if (PLACES.length) EVENTS.push(...PLACES);
@@ -110,10 +110,58 @@ const slug = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 const HALIAS = { '#perbambini': '#piccoli' };   // la sezione si chiama «Per i più piccoli» (Roberto, 22/12)
 const hash = e => { const h = e.h || (e.tag && !e.user && e.c !== 'poi' ? '#' + slug(e.tag) : ''); return HALIAS[h] || h; };
 const byHash = h => { q = q.trim().toLowerCase() === h ? '' : h; $('q').value = q; };
-const text = e => (e.t + ' ' + e.p + ' ' + (e.a || '') + ' ' + (e.tag || '') + ' ' + hash(e) + ' ' + e.d + ' ' + CATS[e.c].n + ' ' + (e.user || '') + ' ' + (e.st || '') + ' ' + (e.fur || '') + ' ' + (e.wn || '') + (e.kids ? ' per bambini bimbi famiglie piccoli per i più piccoli' : '') + (e.price && e.price[0] === 'f' ? ' gratis gratuito' : '')).toLowerCase();
+/* ---------- ricerca: senza accenti, più parole in qualsiasi ordine, parole di tempo («stasera»), errori di battitura, dintorni di un paese ---------- */
+const STOP = new Set('di del della dei delle a al alla in il la le lo e da per con un una'.split(' '));
+const wordsOf = t => nrm(t).split(/[^a-z0-9#]+/).filter(Boolean);
+const IDX = new Map();
+const ix = e => { let v = IDX.get(e.id); if (!v || v.t !== e.t) { const tit = wordsOf(e.t), lab = wordsOf([e.p, e.a || '', e.tag || '', hash(e), CATS[e.c].n, e.user || '', e.wn || '', e.kids ? 'bambini bimbi famiglie piccoli' : '', e.price && e.price[0] === 'f' ? 'gratis gratuito' : ''].join(' ')), body = ' ' + wordsOf([e.d || '', e.st || '', e.fur || ''].join(' ')).join(' ');
+  v = { t: e.t, tit, lab, body, all: tit.join(' ') + ' ' + lab.join(' ') + body }; IDX.set(e.id, v); } return v; };
+/* quanto è centrata una parola: 6-5 nel titolo, 4-3 in luogo, via, genere, 2-1 solo nel testo */
+const tokScore = (v, t) => v.tit.includes(t) ? 6 : v.tit.some(w => w.startsWith(t)) ? 5 : v.lab.includes(t) ? 4 : v.lab.some(w => w.startsWith(t)) ? 3 : t.length >= 3 && v.body.includes(' ' + t) ? 2 : t.length >= 4 && v.all.includes(t) ? 1 : 0;
+const wkd = n => { const o = (n - new Date().getDay() + 7) % 7; return [o ? day(o, 6) : Date.now(), day(o + 1, 6)]; };
+const WHEN = { stasera: () => [Math.max(Date.now(), day(0, 18)), day(1, 6)], stanotte: () => [Math.max(Date.now(), day(0, 21)), day(1, 6)], oggi: () => [Date.now(), day(1, 6)], domani: () => [day(1, 6), day(2, 6)], dopodomani: () => [day(2, 6), day(3, 6)],
+  weekend: () => { const g = new Date().getDay(); return g === 6 ? [Date.now(), day(2, 6)] : g === 0 ? [Date.now(), day(1, 6)] : [day(6 - g, 6), day(8 - g, 6)]; },
+  domenica: () => wkd(0), lunedi: () => wkd(1), martedi: () => wkd(2), mercoledi: () => wkd(3), giovedi: () => wkd(4), venerdi: () => wkd(5), sabato: () => wkd(6) };
+const WLAB = { stasera: 'Stasera, dalle 18', stanotte: 'Stanotte', oggi: 'Oggi', domani: 'Domani', dopodomani: 'Dopodomani', weekend: 'Nel fine settimana', domenica: 'Domenica', lunedi: 'Lunedì', martedi: 'Martedì', mercoledi: 'Mercoledì', giovedi: 'Giovedì', venerdi: 'Venerdì', sabato: 'Sabato' };
+function parseQ(raw) { let win = null, wl = '', toks = [];
+  wordsOf(nrm(raw).replace(/fine\s+settimana/g, 'weekend')).forEach(w => { if (WHEN[w] && !win) { win = WHEN[w](); wl = w; } else toks.push(w); });
+  const keep = toks.filter(w => !STOP.has(w)); return { toks: keep.length ? keep : toks, win, wl }; }
+/* distanza tra due parole contando anche lo scambio di due lettere vicine; si ferma appena supera max */
+const dl = (a, b, max) => { if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2 = null, p1 = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; let lo = i;
+    for (let j = 1; j <= b.length; j++) { let v = Math.min(p1[j] + 1, cur[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1); cur[j] = v; if (v < lo) lo = v; }
+    if (lo > max) return max + 1; p2 = p1; p1 = cur; }
+  return p1[b.length]; };
+let VOC = null, vocN = -1;
+const vocab = items => { if (VOC && vocN === items.length) return VOC; VOC = new Map(); vocN = items.length; const add = w => { if (w.length >= 4 && !/^[0-9#]/.test(w)) VOC.set(w, (VOC.get(w) || 0) + 1); };
+  items.forEach(e => { const v = ix(e); v.tit.forEach(add); v.lab.forEach(add); }); TW.forEach(t => wordsOf(t[0]).forEach(add)); return VOC; };
+const guess = (t, items) => { if (t.length < 4 || t[0] === '#') return ''; const max = t.length <= 5 ? 1 : 2; let best = '', bd = 9, bf = 0;
+  vocab(items).forEach((f, w) => { if (w === t) return; let d = dl(t, w, max); if (d > max && w.length > t.length && t.length >= 5 && dl(t, w.slice(0, t.length), 1) <= 1) d = max;
+    if (d <= max && (d < bd || (d === bd && f > bf))) { best = w; bd = d; bf = f; } }); return best; };
+const TKEY = TW.map(t => wordsOf(t[0]).filter(w => !STOP.has(w)).join(' '));
+let FC = { k: '', v: null };
+function find(raw) {
+  const items = all(), k = raw + '|' + items.length + '|' + Math.floor(Date.now() / 6e4);
+  if (FC.k === k) return FC.v;
+  let { toks, win, wl } = parseQ(raw), fix = '';
+  const run = tk => { const m = new Map(); items.forEach(e => { if (win && !(isFinite(e.e) && e.s < win[1] && e.e > win[0])) return; let lo = 9; for (const t of tk) { const sc = tokScore(ix(e), t); if (!sc) return; if (sc < lo) lo = sc; } m.set(e.id, tk.length ? lo : 4); }); return m; };
+  let m = run(toks);
+  if (!m.size && toks.length) { const tries = [toks.map(t => items.some(e => tokScore(ix(e), t)) ? t : guess(t, items) || t)];
+    toks.forEach((t, i) => { const g = guess(t, items); if (g) tries.push(toks.map((x, n) => n === i ? g : x)); });
+    for (const alt of tries) { if (alt.join(' ') === toks.join(' ')) continue; const m2 = run(alt); if (m2.size) { m = m2; fix = alt.join(' '); toks = alt; break; } } }
+  /* posti: se ce ne sono di centrati, quelli che nominano la parola solo nel racconto si tolgono */
+  if (items.some(e => !isFinite(e.e) && m.get(e.id) >= 3)) items.forEach(e => { if (!isFinite(e.e) && m.get(e.id) < 3) m.delete(e.id); });
+  /* se hai scritto un paese, anche gli eventi veri entro 12 km */
+  const around = new Set(), j = toks.join(' '); let town = null;
+  if (!win && j.length >= 4 && j[0] !== '#') { const i = TKEY.indexOf(j), c = TKEY.map((x, n) => x.startsWith(j) ? n : -1).filter(n => n >= 0); town = i >= 0 ? TW[i] : c.length === 1 ? TW[c[0]] : null; }
+  if (town) items.forEach(e => { if (isFinite(e.e) && !e.user && !m.has(e.id) && dist(e.ll, [town[2], town[3]]) <= 12) { m.set(e.id, 1); around.add(e.id); } });
+  return (FC = { k, v: { m, fix, town, around, wl, win, toks } }).v;
+}
 function visible() {
-  const [a, b] = range(), needle = q.trim().toLowerCase();
-  return all().filter(e => (only === 'kids' ? e.kids : cats.has(e.c)) && (needle ? text(e).includes(needle) : !isFinite(e.e) || (e.s < b && e.e > a && (when !== 'later' || e.s >= a))))
+  const [a, b] = range(), needle = q.trim().toLowerCase(), F = needle ? find(needle) : null;
+  return all().filter(e => (only === 'kids' ? e.kids : cats.has(e.c)) && (F ? F.m.has(e.id) : !isFinite(e.e) || (e.s < b && e.e > a && (when !== 'later' || e.s >= a))))
     .sort((x, y) => (isLive(y) - isLive(x)) || (star(y) - star(x)) || (isFinite(y.e) - isFinite(x.e)) || (tier(y) - tier(x)) || x.s - y.s);
 }
 const star = e => e.c === 'musica' || e.c === 'cultura';
@@ -530,20 +578,20 @@ function drawPanel() {
   p.classList.toggle('is-on', view !== 'map');
   $('app').classList.toggle('on-board', view !== 'map'); $('app').dataset.view = view;
   if (v === 'list') {
-    const list = visible(), timed = list.filter(e => isFinite(e.e)), ev = timed.filter(e => !e.demo), fake = timed.filter(e => e.demo), d = new Date(); if (typeof when === 'number') d.setDate(d.getDate() + when);
+    const list = visible(), timed = list.filter(e => isFinite(e.e)), F = q.trim() ? find(q.trim().toLowerCase()) : null, evAll = timed.filter(e => !e.demo), ev = F ? evAll.filter(e => !F.around.has(e.id)) : evAll, aro = F ? evAll.filter(e => F.around.has(e.id)).sort((x, y) => x.s - y.s) : [], fake = timed.filter(e => e.demo), d = new Date(); if (typeof when === 'number') d.setDate(d.getDate() + when);
     const nx = ev.length ? null : nextDay();
     const nxBtn = nx ? `<button class="sf-btn sf-btn--primary gonext" id="goNext" data-o="${nx.o}"><i class="ti ti-arrow-right" aria-hidden="true"></i>${nx.o === 'later' ? 'Guarda più avanti' : 'Vai a ' + nx.n}</button>` : '';
     const nEv = ev.length, nSt = ev.filter(star).length, kd = only === 'kids' ? ' per i più piccoli' : '';
     const tags = Object.entries(ev.reduce((o, e) => { const h = hash(e); if (h) o[h] = (o[h] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const title = only === 'note' ? 'Note' : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'later' ? 'Più avanti' : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
-    p.innerHTML = `<h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p>${only === 'note' ? '' : fromRow(true)}${list.length ? nxBtn : ''}
+    p.innerHTML = `<h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p>${only === 'note' || !list.length ? '' : fromRow(true)}${list.length ? nxBtn : ''}
       ${tags.length > 1 || (tags.length && q.trim()[0] === '#') ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}
       ${only === 'note' ? marksBlock() : ''}
-      ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : when === 'later' && !q.trim() ? byDay(ev) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e)))}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
+      ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : when === 'later' && !q.trim() ? byDay(ev) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e)))}${block('Nei dintorni, entro 12 km', aro)}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
         : block(near ? 'Posti qui vicino' : 'Posti da vedere', near ? list.filter(e => !isFinite(e.e)).sort(byDist).slice(0, 5) : list.filter(e => !isFinite(e.e) && (!e.pk || e.r === 1)).slice(0, 5)) + (PLACES.length && !only ? `<button class="sf-btn morepoi" id="morePoi"><i class="ti ti-map-search" aria-hidden="true"></i>Tutti i ${PLACES.length} posti e le leggende</button>` : '')}
       ${only === 'poi' && !q.trim() && LORE.length ? `<div class="group is-lore">Si racconta in Friuli · ${LORE.length}</div><p class="sf-small lore-lead">Creature, fiabe, riti e storie che non stanno in un punto solo. Tocca un titolo per leggerla.</p>${loreBlock(LORE)}` : ''}
       ${only !== 'note' && loreHit(q).length ? `<div class="group is-lore">Si racconta in Friuli · ${loreHit(q).length}</div>${loreHit(q).map(loreCard).join('')}` : ''}
-      ${list.length || only === 'note' || loreHit(q).length ? '' : nx && !q.trim() ? nxBtn : `<div class="empty sf-body">${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese.` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
+      ${list.length || only === 'note' || loreHit(q).length ? '' : nx && !q.trim() ? nxBtn : `<div class="empty sf-body">${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese. Puoi anche scrivere «stasera», «domani» o «gratis».` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
     wireFrom();
     if ($('goNext')) $('goNext').onclick = () => { when = $('goNext').dataset.o === 'later' ? 'later' : +$('goNext').dataset.o; drawDays(); render(); $('panel').scrollTop = 0; };
     if ($('tagsrow')) $('tagsrow').onclick = ev => { const b = ev.target.closest('button'); if (b) { byHash(b.dataset.h); render(); } };
@@ -599,7 +647,7 @@ function drawMarks() {
   markEls.forEach(m => m.remove()); markEls = [];
   if (!cats.has('note')) { closeMark(); return; }
   const z = map.getZoom(), needle = q.trim().toLowerCase();
-  allMarks().filter(m => mscore(m) > GONE && (m.id === popId || ((z >= 8.6 || mlevel(m) >= 2) && (z >= 7.4 || mlevel(m) >= 3))) && (!needle || (m.t + ' ' + m.u).toLowerCase().includes(needle)))
+  allMarks().filter(m => mscore(m) > GONE && (m.id === popId || ((z >= 8.6 || mlevel(m) >= 2) && (z >= 7.4 || mlevel(m) >= 3))) && (!needle || (F => F.toks.every(k => nrm(m.t + ' ' + m.u).includes(k)))(find(needle))))
     .sort((a, b) => mscore(a) - mscore(b)).forEach(m => {
       const el = document.createElement('button');
       el.className = 'dot l' + mlevel(m) + (m.id === popId ? ' is-on' : '') + (m.demo ? ' is-demo' : ''); el.setAttribute('aria-label', (m.demo ? 'Nota di esempio: ' : 'Nota: ') + m.t);
@@ -767,12 +815,14 @@ function addLive(rows) {
   });
   return n;
 }
-if (location.protocol.startsWith('http')) fetch('eventi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(rows => { if (addLive(rows) && !document.activeElement?.matches?.('input,textarea')) render(); }).catch(() => {});
-/* aperta da un link a una scheda: si va al suo giorno e la si apre */
+const liveReady = location.protocol.startsWith('http') ? fetch('eventi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(rows => { if (addLive(rows) && !document.activeElement?.matches?.('input,textarea')) render(); }).catch(() => {}) : Promise.resolve();
+/* aperta da un link a una scheda: si va al suo giorno e la si apre. Se l'evento non è tra quelli di casa
+   si aspetta il file del mattino prima di dire che non c'è più (al massimo 6 secondi). */
 (() => { let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) {} if (!id) return;
   try { history.replaceState(null, '', hBase()); } catch (err) {}
-  const e = byId(id); if (!e) { setTimeout(() => toast('Questo evento non c’è più: forse è già finito.'), 900); return; }
-  showDay(e); $('intro').hidden = true; map.once('load', () => open(id)); })();
+  const ready = new Promise(r => { if (map.loaded()) r(); else map.once('load', r); });
+  const go = () => { const e = byId(id); if (!e) return false; showDay(e); $('intro').hidden = true; ready.then(() => { if (!selected && !$('sheetWrap').firstElementChild) open(id); }); return true; };
+  if (!go()) Promise.race([liveReady, new Promise(r => setTimeout(r, 6000))]).then(() => { if (!go()) toast('Questo evento non c’è più: forse è già finito.'); }); })();
 $('add').classList.add('is-hello'); setTimeout(() => $('add').classList.remove('is-hello'), 2600);
 map.once('load', () => { drawPins(visible()); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
 setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);
