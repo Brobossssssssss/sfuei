@@ -14,17 +14,22 @@ from pathlib import Path
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/prototipo/')
 DST = Path(__file__).resolve().parent.parent
 SITE = 'https://brobossssssssss.github.io/sfuei/'
-FILES = ['app.js', 'style.css', 'data.js', 'poi.js', 'art.js', 'edge.js', 'licenze.txt']
+FILES = ['app.js', 'style.css', 'data.js', 'licenze.txt']
 DIRS = ['font', 'lib', 'img', 'icon']          # icon/: i file del sito in più (icon-192…) restano
 TITLE = 'sfuei · la nostra mappa'
 DESCR = 'Concerti, teatro, mostre, feste e posti del Friuli Venezia Giulia su una mappa, attaccati dove succedono. Attacca anche il tuo.'
 
+html = (SRC / 'index.html').read_text(encoding='utf-8')
+
+# oltre all'elenco fisso, ogni script e foglio di stile locale che index.html carica (così un file nuovo non resta indietro)
+MINE = {'config.js', 'cloud.js', 'live.js'}
+for ref in re.findall(r'<(?:script[^>]*\bsrc|link[^>]*\bhref)="([^":]+\.(?:js|css))"', html):
+    if '/' not in ref and ref not in FILES and ref not in MINE:
+        FILES.append(ref)
 for f in FILES:
     shutil.copy2(SRC / f, DST / f)
 for d in DIRS:
     shutil.copytree(SRC / d, DST / d, dirs_exist_ok=True)
-
-html = (SRC / 'index.html').read_text(encoding='utf-8')
 
 def once(pattern, repl, text, flags=0):
     out, n = re.subn(pattern, lambda m: repl, text, count=1, flags=flags)

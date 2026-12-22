@@ -1,5 +1,11 @@
 sfuei usa simboli di due raccolte libere, ridisegnati sulla propria griglia (vedi art.js).
 
+Dati geografici: il bordo della regione (edge.js) e l'elenco dei comuni con il loro punto di partenza (towns.js)
+sono ricavati dai confini amministrativi ISTAT nella raccolta openpolis/geojson-italy
+(https://github.com/openpolis/geojson-italy), licenza Creative Commons Attribuzione 4.0
+(https://creativecommons.org/licenses/by/4.0/). I confini sono stati semplificati e, per i comuni,
+ridotti a un solo punto: il centro del territorio comunale o un luogo verificato del paese.
+
 ===== Lucide (https://lucide.dev) =====
 
 ISC License

@@ -1377,3 +1377,27 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root .row .sf-meta.addr i{margin-top:2px;flex:none}
 /* «Per i più piccoli» è più lungo di «Bambini»: sul PC le categorie restano su tre righe */
 @media (min-width:900px){:root #cats{gap:8px 7px}:root #cats .sf-chip{font-size:15px;padding:0 10px 0 8px}:root #cats .sf-chip.is-special{padding:0 13px 0 10px;margin-left:13px}}
+/* --- scheda «poi»: gli eventi oltre i sette giorni --- */
+@media (max-width:899px){:root #days{grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}}
+@media (min-width:900px){:root #days{grid-template-columns:repeat(9,minmax(0,1fr))}}
+:root #days button.later b{font-size:22px}
+:root #days button.later:not(.is-on){background-color:var(--paper-dim)}
+
+/* v24 · DA DOVE PARTO: distanze dal proprio comune, elenco dal più vicino */
+:root .fromrow{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 14px;align-items:center}
+:root .from,:root .nearbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 11px;background:var(--field);border:2px solid var(--ink);border-radius:3px;color:var(--ink);font:600 13px/1 var(--font-body);cursor:pointer;position:relative}
+:root .from::after,:root .nearbtn::after{content:"";position:absolute;inset:-5px 0}
+:root .from b{font-weight:800}
+:root .from i,:root .nearbtn i{font-size:16px}
+:root .from i{color:var(--hot)}
+:root .nearbtn{font-family:var(--font-block);font-weight:400;text-transform:lowercase;font-size:15px;letter-spacing:.01em}
+:root .nearbtn[aria-pressed="true"]{background:var(--acid);box-shadow:2px 2px 0 var(--ink)}
+:root .row .km{font-style:normal;font-weight:700;color:var(--ink);white-space:nowrap}
+:root .homepick{display:grid;gap:12px}
+:root .homepick .sf-small{margin:0}
+:root .hlist{display:grid;gap:6px}
+:root .hlist button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:0 12px;background:var(--field);border:2px solid var(--ink);border-radius:3px;color:var(--ink);font:800 15px/1.1 var(--font-body);text-align:left;cursor:pointer}
+:root .hlist button:hover,:root .hlist button:focus-visible{background:var(--acid)}
+:root .hlist small{font:600 12px/1 var(--font-body);color:var(--text-secondary);white-space:nowrap}
+:root .homepick .sf-btn{width:100%;height:46px}
+:root .me{cursor:pointer}
