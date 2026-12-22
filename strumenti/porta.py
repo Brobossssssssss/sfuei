@@ -30,6 +30,12 @@ for f in FILES:
     shutil.copy2(SRC / f, DST / f)
 for d in DIRS:
     shutil.copytree(SRC / d, DST / d, dirs_exist_ok=True)
+# la cartella condivisa aggiunge agli svg un blocco <metadata> di 8 KB: il disegno è lo stesso, si toglie
+for f in (DST / 'icon').glob('*.svg'):
+    t = f.read_text(encoding='utf-8')
+    u = re.sub(r'<metadata[\s\S]*?</metadata>\s*', '', t)
+    if u != t:
+        f.write_text(u, encoding='utf-8')
 
 def once(pattern, repl, text, flags=0):
     out, n = re.subn(pattern, lambda m: repl, text, count=1, flags=flags)
@@ -61,6 +67,11 @@ if 'name="color-scheme"' not in html:
         r'(<meta name="viewport"[^>]*>)', r'\1\n<meta name="color-scheme" content="dark">', html, count=1)
     html = once(r'<link rel="stylesheet" href="style\.css">',
                 '<link rel="stylesheet" href="style.css">\n<style>@media (prefers-color-scheme: dark){:root{color-scheme:dark}}</style>', html)
+# Rimedio provvisorio (v30): app.js legge i colori della mappa dalle variabili CSS, ma il vecchio design system
+# definisce ancora --map-water scuro e il mare diventa quasi nero. Finché style.css lo contiene, si rimette l'azzurro.
+if '--map-water:#121C22' in (DST / 'style.css').read_text(encoding='utf-8'):
+    html = once(r'</head>', '<style>:root{--map-water:#8FB6EF}</style>\n</head>', html)
+    print('porta.py: aggiunto il rimedio per --map-water (mare scuro)')
 (DST / 'index.html').write_text(html, encoding='utf-8')
 
 app = (DST / 'app.js').read_text(encoding='utf-8')

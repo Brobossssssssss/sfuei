@@ -25,8 +25,12 @@ let mode = 'pin';
 let when = boot.when ?? 0;            // 'now' oppure 0..6 = giorni da oggi
 const ALLC = Object.keys(CATS).concat('note');
 let only = null;                      // categoria scelta: null = tutte
-let kidsAll = true, kidsFree = false;  // «Per i più piccoli» è una pagina sua: tutti i giorni insieme, finché non scegli un giorno
-const kidsPage = () => only === 'kids' && kidsAll && !q.trim();
+let kidsAll = true, kidsFree = false, kidsAge = null;  // «Per i più piccoli» è una pagina sua: tutti i giorni insieme, finché non scegli un giorno
+/* sagre: genere «Sagra», campo sagra o la parola nel titolo. Hanno un simbolo loro e un cartellino che c'è solo quando ne è in programma almeno una */
+const isSagra = e => !e.user && isFinite(e.e) && (e.sagra === true || /^sagr[ae]$/i.test(e.tag || '') || /\bsagr[ae]\b/i.test(e.t || ''));
+const SPEC = { kids: { n: 'Per i più piccoli', is: e => !!e.kids }, sagre: { n: 'Sagre', is: e => isSagra(e) } };
+const hasSagre = () => all().some(e => isSagra(e) && e.e > Date.now());
+const kidsPage = () => !!SPEC[only] && kidsAll && !q.trim();
 let cats = new Set(ALLC);
 let q = boot.q ?? '';
 let view = boot.view ?? 'map';
@@ -87,8 +91,11 @@ const FAM = {
   memoria: { n: 'Memoria', x: 'luoghi dove è successo qualcosa da ricordare', sh: 'memoria', col: '#FBF8EE' }
 };
 const KFAM = { citta: 'storia', castelli: 'storia', sacro: 'storia', musei: 'storia', archeologia: 'storia', borghi: 'storia', natura: 'natura', tipico: 'tipico', foto: 'foto', tradizioni: 'folklore', leggende: 'folklore', memoria: 'memoria' };
+/* disegni doodle grandi: ci sono solo se la pagina carica doodle.js */
+const DD = window.SF_DOODLE || null;
+const ill = (k, cls = '') => { const v = DD && DD['ill:' + k]; return v ? `<svg class="ill ${cls}" viewBox="0 0 ${v[0]} ${v[1]}" aria-hidden="true"><path d="${v[2]}" fill="currentColor" fill-rule="evenodd"/></svg>` : ''; };
 const artOf = e => ART[e.art] || ART.panorama;
-const symKey = e => (!e.user && GSYM[(e.tag || '').toLowerCase()]) || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || CSYM[e.k || e.c] || 'nota';
+const symKey = e => isSagra(e) ? 'spiedo' : (!e.user && GSYM[(e.tag || '').toLowerCase()]) || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || CSYM[e.k || e.c] || 'nota';
 const sym = e => e.c === 'poi' && !e.user ? artOf(e) : ART[symKey(e)] || ART.nota;
 const csym = k => ART[CSYM[k]] || ART.nota;
 const stamp = (e, cls = '', extra = '') => `<span class="stamp sh-${e.sh || 'tondo'} ${cls}" style="--pc:${e.col || '#151515'}">${artOf(e)}${extra}</span>`;
@@ -116,7 +123,7 @@ const byHash = h => { q = q.trim().toLowerCase() === h ? '' : h; $('q').value = 
 const STOP = new Set('di del della dei delle a al alla in il la le lo e da per con un una'.split(' '));
 const wordsOf = t => nrm(t).split(/[^a-z0-9#]+/).filter(Boolean);
 const IDX = new Map();
-const ix = e => { let v = IDX.get(e.id); if (!v || v.t !== e.t) { const tit = wordsOf(e.t), lab = wordsOf([e.p, e.a || '', e.tag || '', hash(e), CATS[e.c].n, e.user || '', e.wn || '', e.kids ? 'bambini bimbi famiglie piccoli' : '', e.price && e.price[0] === 'f' ? 'gratis gratuito' : ''].join(' ')), body = ' ' + wordsOf([e.d || '', e.st || '', e.fur || ''].join(' ')).join(' ');
+const ix = e => { let v = IDX.get(e.id); if (!v || v.t !== e.t) { const tit = wordsOf(e.t), lab = wordsOf([e.p, e.a || '', e.tag || '', hash(e), CATS[e.c].n, e.user || '', e.wn || '', e.kids ? 'bambini bimbi famiglie piccoli' : '', isSagra(e) ? 'sagra sagre chioschi' : '', ageOf(e), e.price && e.price[0] === 'f' ? 'gratis gratuito' : ''].join(' ')), body = ' ' + wordsOf([e.d || '', e.st || '', e.fur || ''].join(' ')).join(' ');
   v = { t: e.t, tit, lab, body, all: tit.join(' ') + ' ' + lab.join(' ') + body }; IDX.set(e.id, v); } return v; };
 /* quanto è centrata una parola: 6-5 nel titolo, 4-3 in luogo, via, genere, 2-1 solo nel testo */
 const tokScore = (v, t) => v.tit.includes(t) ? 6 : v.tit.some(w => w.startsWith(t)) ? 5 : v.lab.includes(t) ? 4 : v.lab.some(w => w.startsWith(t)) ? 3 : t.length >= 3 && v.body.includes(' ' + t) ? 2 : t.length >= 4 && v.all.includes(t) ? 1 : 0;
@@ -163,8 +170,8 @@ function find(raw) {
 }
 function visible() {
   const [a, b] = range(), needle = q.trim().toLowerCase(), F = needle ? find(needle) : null;
-  if (kidsPage()) return all().filter(e => e.kids && isFinite(e.e) && (!kidsFree || (e.price && e.price[0] === 'f'))).sort((x, y) => x.s - y.s);
-  return all().filter(e => (only === 'kids' ? e.kids : cats.has(e.c)) && (F ? F.m.has(e.id) : !isFinite(e.e) || (e.s < b && e.e > a && (when !== 'later' || e.s >= a))))
+  if (kidsPage()) return all().filter(e => SPEC[only].is(e) && isFinite(e.e) && (kidsAge == null || only !== 'kids' || ageHit(e)) && (!kidsFree || (e.price && e.price[0] === 'f'))).sort((x, y) => x.s - y.s);
+  return all().filter(e => (SPEC[only] ? SPEC[only].is(e) : cats.has(e.c)) && (F ? F.m.has(e.id) : !isFinite(e.e) || (e.s < b && e.e > a && (when !== 'later' || e.s >= a))))
     .sort((x, y) => (isLive(y) - isLive(x)) || (star(y) - star(x)) || (isFinite(y.e) - isFinite(x.e)) || (tier(y) - tier(x)) || x.s - y.s);
 }
 const star = e => e.c === 'musica' || e.c === 'cultura';
@@ -176,7 +183,22 @@ const shareUrl = e => { let top = false; try { top = window.top === window.self;
 const gmaps = e => 'https://www.google.com/maps/dir/?api=1&destination=' + e.ll[1] + ',' + e.ll[0];
 const osm = e => 'https://www.openstreetmap.org/?mlat=' + e.ll[1] + '&mlon=' + e.ll[0] + '#map=17/' + e.ll[1] + '/' + e.ll[0];
 const PR = { f: ['gift', 'Gratis'], p: ['ticket', 'A pagamento'], s: ['ticket-off', 'Tutto esaurito'] };
-const kid = (e, long) => e.kids ? `<span class="price kid">${ART.palloncino}${long ? 'Per i più piccoli' : 'Piccoli'}</span>` : '';
+/* fascia d'età: solo se la fonte la scrive. Campo eta: "3-8", "3+", "0-3", "fino a 5", "18-36 mesi", [3, 8] oppure 6 */
+const fromAge = n => n === 1 ? 'da 1 anno' : (n === 8 || n === 11 ? 'dagli ' : 'dai ') + n + ' anni';
+const ageOf = e => { let v = e.eta; if (v == null || v === '') return ''; if (Array.isArray(v)) v = v[1] == null ? v[0] + '+' : v[0] + '-' + v[1];
+  v = String(v).trim().slice(0, 24).replace(/\s*[–—-]\s*/g, '-').replace(/\s*anni$/i, ''); let m;
+  return (m = /^(\d{1,2})-(\d{1,2})$/.exec(v)) ? (+m[1] >= +m[2] ? fromAge(+m[1]) : `${+m[1]}-${+m[2]} anni`) : (m = /^(?:da |dai |dagli )?(\d{1,2})\s*(?:\+|in su)?$/i.exec(v)) ? fromAge(+m[1])
+    : (m = /^fino a (\d{1,2})$/i.exec(v)) ? `fino a ${+m[1]} anni` : /\d/.test(v) ? v.toLowerCase() : ''; };
+const kid = (e, long) => { const a = esc(ageOf(e)); return e.kids ? `<span class="price kid">${ART.palloncino}${long ? 'Per i più piccoli' + (a ? ' · ' + a : '') : a || 'Piccoli'}</span>` : a ? `<span class="price age">${long ? 'Età: ' : ''}${a}</span>` : ''; };
+/* la stessa età come intervallo in anni, per il filtro della pagina «Per i più piccoli» */
+const AGES = [['0-3', 0, 3, 'da 0 a 3 anni'], ['4-6', 4, 6, 'da 4 a 6 anni'], ['7-10', 7, 10, 'da 7 a 10 anni'], ['11+', 11, 99, 'dagli 11 anni in su']];
+const ageRange = e => { const a = ageOf(e); if (!a) return null; const k = /mes/i.test(a) ? 1 / 12 : 1; let m;
+  return (m = /^(\d+)-(\d+)/.exec(a)) ? [m[1] * k, m[2] * k] : (m = /^fino a (\d+)/.exec(a)) ? [0, m[1] * k] : (m = /(\d+)/.exec(a)) ? [m[1] * k, 99] : null; };
+const ageHit = e => { const r = ageRange(e), b = AGES[kidsAge]; return !!r && r[0] <= b[2] && r[1] >= b[1]; };
+const ageNote = () => { if (kidsAge == null) return ''; const k = all().filter(e => e.kids && isFinite(e.e) && !ageRange(e) && (!kidsFree || (e.price && e.price[0] === 'f'))).length;
+  return k ? (k === 1 ? ' Un’altra non dice l’età' : ` Altre ${k} non dicono l’età`) + ': togli l’età per vederle.' : ''; };
+const agesRow = () => `<div class="ages" role="group" aria-label="Quanti anni ha"><small>quanti anni ha?</small>${AGES.map((a, i) => `<button class="nearbtn agebtn" data-a="${i}" aria-pressed="${kidsAge === i}" aria-label="${a[3]}">${a[0]}</button>`).join('')}</div>`;
+const sagraTag = e => isSagra(e) ? `<span class="price sagra">${ART.spiedo}Sagra</span>` : '';
 const price = (e, long) => e.price ? `<span class="price ${e.price[0]}"><i class="ti ti-${PR[e.price[0]][0]}" aria-hidden="true"></i>${PR[e.price[0]][1]}${long && e.price[1] ? ' · ' + esc(e.price[1]) : ''}</span>`
   : long && !e.user && isFinite(e.e) ? '<span class="price"><i class="ti ti-help" aria-hidden="true"></i>Prezzo non indicato</span>' : '';
 const count = e => cloud ? (R.go[e.id] || 0) : e.g + (going.includes(e.id) ? 1 : 0);
@@ -216,23 +238,25 @@ async function sync() {
 /* ---------- filtri ---------- */
 function drawDays() {
   const d0 = new Date();
-  const on = w => !(only === 'kids' && kidsAll) && when === w;
+  const on = w => !(SPEC[only] && kidsAll) && when === w;
   $('days').innerHTML = `<button class="now ${on('now') ? 'is-on' : ''}" data-w="now" aria-label="Adesso: solo quello che è in corso"><span>Ora</span><b><i class="live-dot" aria-hidden="true"></i></b></button>` +
     [0, 1, 2, 3, 4, 5, 6].map(o => { const d = new Date(d0); d.setDate(d.getDate() + o); const n = o === 0 ? 'Oggi' : GG[d.getDay()];
       return `<button data-w="${o}" class="${on(o) ? 'is-on' : ''}" aria-label="${o === 1 ? 'Domani, ' : ''}${n} ${d.getDate()}"><span>${n}</span><b>${d.getDate()}</b></button>`; }).join('') +
     (d => { d.setDate(d.getDate() + 7); return `<button class="later ${on('later') ? 'is-on' : ''}" data-w="later" aria-label="Più avanti: dal ${d.getDate()} ${MESI[d.getMonth()]} in poi"><span>poi</span><b>→</b></button>`; })(new Date(d0));
 }
-$('days').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; if (only === 'kids') kidsAll = false; when = b.dataset.w === 'now' || b.dataset.w === 'later' ? b.dataset.w : +b.dataset.w; drawDays(); render();
+$('days').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; if (SPEC[only]) kidsAll = false; when = b.dataset.w === 'now' || b.dataset.w === 'later' ? b.dataset.w : +b.dataset.w; drawDays(); render();
   if (!only && !q.trim() && view === 'map' && !visible().some(e => isFinite(e.e) && !e.demo)) { const nx = nextDay(); if (nx) toast(`${when === 'now' ? 'Adesso niente in corso' : when === 'later' ? 'Più avanti ancora niente' : 'Per questo giorno ancora niente'}. ${nx.o === 'later' ? 'Guarda più avanti.' : 'Il primo è ' + nx.n + '.'}`); } };
+let sagreOn = false;   // il cartellino «Sagre» è in vista?
 function drawCats() {
   const chip = (k, i, n) => `<button class="sf-chip c-${k} ${!only || only === k ? 'is-on' : ''}" data-c="${k}" aria-pressed="${only === k}">${csym(k)}${n}</button>`;
   $('cats').innerHTML = (only ? '<button class="sf-chip all" data-c=""><i class="ti ti-x" aria-hidden="true"></i>Tutte</button>' : '') +
     Object.entries(CATS).map(([k, c]) => chip(k, c.i, c.n)).join('') +
+    ((sagreOn = hasSagre()) || only === 'sagre' ? `<button class="sf-chip c-sagre is-special ${!only || only === 'sagre' ? 'is-on' : ''}" data-c="sagre" aria-pressed="${only === 'sagre'}">${ART.spiedo}Sagre</button>` : '') +
     `<button class="sf-chip c-kids is-special ${!only || only === 'kids' ? 'is-on' : ''}" data-c="kids" aria-pressed="${only === 'kids'}">${ART.palloncino}Per i più piccoli</button>` + chip('note', 'note', 'Note');
 }
-const setOnly = k => { only = k || null; kidsAll = true; kidsFree = false; cats = new Set(only ? [only] : ALLC); drawCats(); drawDays(); if (only && only !== 'note') closeMark(); render();
+const setOnly = k => { only = k || null; kidsAll = true; kidsFree = false; kidsAge = null; cats = new Set(only ? [only] : ALLC); drawCats(); drawDays(); if (only && only !== 'note') closeMark(); render();
   if (only) $('cats').querySelector(`[data-c="${only}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); else $('cats').scrollLeft = 0;
-  if (only && only !== 'note' && !visible().length) { const nx = nextDay(); toast(`Niente in “${only === 'kids' ? 'Per i più piccoli' : CATS[only].n}” ${when === 'now' ? 'adesso' : when === 'later' ? 'più avanti' : 'per questo giorno'}${nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : ': prova un altro giorno.'}`); } };
+  if (only && only !== 'note' && !visible().length) { const nx = nextDay(); toast(`Niente in “${SPEC[only] ? SPEC[only].n : CATS[only].n}” ${when === 'now' ? 'adesso' : when === 'later' ? 'più avanti' : 'per questo giorno'}${nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : ': prova un altro giorno.'}`); } };
 const nextDay = () => { if (only === 'note' || only === 'poi' || q.trim() || kidsPage()) return null; const keep = when;
   for (const o of (typeof keep === 'number' ? [0, 1, 2, 3, 4, 5, 6].map(i => (keep + 1 + i) % 7) : [0, 1, 2, 3, 4, 5, 6])) { if (o === keep) continue; when = o; const hit = visible().some(e => isFinite(e.e) && !e.demo); if (hit) { when = keep; const d = new Date(); d.setDate(d.getDate() + o); return { o, n: o === 0 ? 'oggi' : o === 1 ? 'domani' : GGL[d.getDay()] + ' ' + d.getDate() }; } }
   if (keep !== 'later') { when = 'later'; const hit = visible().some(e => isFinite(e.e) && !e.demo); when = keep; if (hit) return { o: 'later', n: 'più avanti' }; }
@@ -260,7 +284,9 @@ maplibregl.addProtocol('sf', async p => {
   return { data: await new Response(stream).arrayBuffer() };
 });
 /* mappa come foglio stampato: carta, inchiostro, due colori piatti e retini */
-const PAL = { paper: '#E9E2CE', white: '#FBF8EE', ink: '#151515', soft: '#5E5A50', pale: '#9A9483', water: '#8FB6EF', waterInk: '#3F6FD8', wood: '#D2E0B5', woodInk: '#3F9A63', built: '#DDD3B8', rock: '#DAD5C5', wall: getComputedStyle(document.documentElement).getPropertyValue('--wall').trim() || '#B9C8E0', acid: '#D4FF00', hot: '#FF2E88' };
+/* i colori della mappa: quelli del foglio stampato. Una variabile CSS li può cambiare (--map-paper, --map-water...); muro, acido e rosa seguono i colori dell'app */
+const cssv = (k, d) => getComputedStyle(document.documentElement).getPropertyValue(k).trim() || d;
+const PAL = { paper: cssv('--map-paper', '#E9E2CE'), white: cssv('--map-white', '#FBF8EE'), ink: '#151515', soft: '#5E5A50', pale: '#9A9483', water: cssv('--map-water', '#8FB6EF'), waterInk: cssv('--map-water-ink', '#3F6FD8'), wood: cssv('--map-wood', '#D2E0B5'), woodInk: cssv('--map-wood-ink', '#3F9A63'), built: cssv('--map-built', '#DDD3B8'), rock: cssv('--map-rock', '#DAD5C5'), wall: cssv('--wall', '#B9C8E0'), acid: cssv('--acid', '#D4FF00'), hot: cssv('--hot', '#FF2E88') };
 const PAT = {
   'p-paper': (c, s) => { c.fillStyle = PAL.paper; c.fillRect(0, 0, s, s); for (let i = 0; i < 900; i++) { c.fillStyle = i % 3 ? 'rgba(60,50,20,.05)' : 'rgba(255,255,255,.16)'; c.fillRect(Math.random() * s, Math.random() * s, Math.random() < .2 ? 1.5 : .8, .8); } },
   'p-wood': (c, s) => { c.fillStyle = PAL.woodInk; [[2, 2], [8, 8]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 1.15, 0, 7); c.fill(); }); },
@@ -283,7 +309,7 @@ const cover = (id, layer, filter, color, pattern) => [{ id, type: 'fill', source
 const style = {
   version: 8, glyphs: 'sf://fonts/{fontstack}-{range}.pbf',
   sources: { o: { type: 'vector', tiles: ['sf://tiles/{z}/{x}/{y}.pbf'], minzoom: 6, maxzoom: 12, bounds: [12.3, 45.55, 13.95, 46.67],
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · Icone: <a href="https://lucide.dev/">Lucide</a>, <a href="https://tabler.io/icons">Tabler</a> · Confini: <a href="https://github.com/openpolis/geojson-italy">ISTAT, via openpolis</a> (CC BY 4.0)' } },
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · Timbri dei posti: <a href="https://lucide.dev/">Lucide</a>, <a href="https://tabler.io/icons">Tabler</a> · Confini: <a href="https://github.com/openpolis/geojson-italy">ISTAT, via openpolis</a> (CC BY 4.0)' } },
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': PAL.paper } },
     ...cover('rock', 'landcover', ['in', ['get', 'class'], ['literal', ['rock', 'ice', 'sand']]], PAL.rock, 'p-rock'),
@@ -401,7 +427,7 @@ const recDays = wn => { const out = [], t = nrm(wn), rng = new RegExp('dal (\\d{
 let REC = null;
 const recOn = k => { REC ||= PLACES.filter(x => x.wn).map(x => ({ p: x, days: recDays(x.wn) })).filter(x => x.days.length);
   const g = new Date(); g.setDate(g.getDate() + k); return REC.filter(x => x.days.some(([m, n]) => m === g.getMonth() && n === g.getDate())).map(x => x.p); };
-const recBlock = (k, sub) => { const r = recOn(k); return r.length ? `<div class="group ${sub ? 'is-sub' : ''}">Ricorrenze · ${r.length}</div><p class="sf-small rec-lead">Si usa da sempre in questo giorno. Il programma di quest’anno va controllato.</p>${r.map(row).join('')}` : ''; };
+const recBlock = (k, sub) => { const r = recOn(k); return r.length ? `<div class="group ${sub ? 'is-sub' : ''}">Ricorrenze · ${r.length}</div><p class="sf-small rec-lead">${ill('pignarul', 'ill-rec')}Si usa da sempre in questo giorno. Il programma di quest’anno va controllato.</p>${r.map(row).join('')}` : ''; };
 function drawPins(list) {
   markers.forEach(m => m.remove()); markers = [];
   const groups = [], z = map.getZoom(), allPlaces = only === 'poi' || !!q.trim();
@@ -500,7 +526,7 @@ function open(id, move = true) {
     ${live ? (left(e) <= 30 ? `<span class="sf-tag">Finisce tra ${left(e)}'</span>` : `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>Live</span>`) : ''}</div>
     ${isPlace(e) ? stamp(e, 'in-sheet') : ''}${e.demo ? ES('is-big') : ''}<h2 class="sf-display-l" style="margin-top:12px">${esc(e.t)}</h2>${e.fur ? `<p class="fur">par furlan: ${esc(e.fur)}</p>` : ''}
     ${on && isFinite(e.e) ? `<span class="stamp-go ${fresh === id ? 'is-new' : ''}" aria-hidden="true">Ci vado!</span>` : ''}<div class="sf-label">${esc(isPlace(e) ? (e.wn || e.p) : span(e))}</div>
-    ${isPlace(e) ? '' : `<div class="prices">${price(e, true)}${kid(e, true)}</div>`}
+    ${isPlace(e) ? '' : `<div class="prices">${price(e, true)}${sagraTag(e)}${kid(e, true)}</div>`}
     ${e.pic?.f ? `<figure class="shot"><span class="sf-card__tape" aria-hidden="true"></span><img src="${esc(e.pic.f)}" alt="${esc(e.pic.cap || e.t)}" loading="lazy" onerror="this.parentNode.hidden=true"><figcaption>${e.pic.cap ? esc(e.pic.cap) + ' · ' : ''}Foto: <a href="${esc(e.pic.pg)}" target="_blank" rel="noopener">${esc(e.pic.c)}</a></figcaption></figure>` : ''}
     ${e.demo ? '<p class="sf-small es-why">Questo pin è inventato: serve solo a mostrare come si attacca un ritrovo.</p>' : ''}
     ${e.ph ? `<figure class="shot"><span class="sf-card__tape" aria-hidden="true"></span><img src="${esc(e.ph)}" alt="Foto di ${esc(e.t)}"><figcaption>Foto di @${esc(e.mine ? me() : e.user)}</figcaption></figure>` : ''}
@@ -597,7 +623,8 @@ function openLegend() {
     <h3>Succede in questi giorni</h3>
     <p class="sf-small">Un <b>foglietto colorato</b> è un evento vero, con giorno e ora. Il colore è la categoria, il disegno il tipo di serata. Più gente ci va, più il foglietto è grande.</p>
     <div class="lg-g">${['musica', 'cultura', 'feste', 'cibo', 'sport', 'incontri'].map(cat).join('')}</div>
-    <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-kids">${ART.palloncino}</span><span><b>Palloncino</b><small>adatto ai più piccoli, secondo la fonte dell’evento. Il cartellino «Per i più piccoli» in alto mostra solo quelli</small></span></span></div>
+    <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-kids">${ART.palloncino}</span><span><b>Palloncino</b><small>adatto ai più piccoli, secondo la fonte dell’evento. Il cartellino «Per i più piccoli» in alto mostra solo quelli. Dove la fonte la scrive c’è anche l’età: «3-8 anni», «dai 6 anni»</small></span></span></div>
+    <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-sagre">${ART.spiedo}</span><span><b>Spiedo</b><small>una sagra. Quando ce n’è almeno una in programma, in alto compare il cartellino «Sagre»</small></span></span></div>
     <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-utenti is-user">${ART.puntina}</span><span><b>Foglietto rosa</b><small>l’ha attaccato una persona, e si stacca da solo quando finisce</small></span></span>
       <span class="lg-i"><span class="dot l2" aria-hidden="true"></span><span><b>Puntino giallo</b><small>una nota lasciata da qualcuno: resta finché la gente la trova utile</small></span></span></div>
     <h3>C’è sempre</h3>
@@ -615,11 +642,11 @@ function row(e) {
   return `<button class="row c-${e.c} ${e.id === selected ? 'is-sel' : ''}" data-id="${esc(e.id)}">
     ${isPlace(e) ? stamp(e, 'in-row') : `<span class="sq ${e.user ? 'is-user' : ''} ${e.ph ? 'has-ph' : ''}">${e.user && e.k ? `<span class="pin-k c-${e.k}"></span>` : ''}${e.ph ? `<img src="${esc(e.ph)}" alt="">` : sym(e)}</span>`}
     <span><h3>${esc(e.t)}${e.demo ? ES('is-card') : ''}</h3><div class="sf-meta">${isPlace(e) ? (likeT(e) ? '<b class="liked-t">' + esc(likeT(e)) + '</b> · ' : '') + esc([e.wn || (e.st ? (e.pk === 'leggende' ? 'Con una leggenda' : 'Con una storia') : ''), e.tag].filter(Boolean).join(' · ')) : esc(isFinite(e.e) ? span(e) : 'Sempre') + (hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : '')}</div><div class="sf-meta addr"><i class="ti ti-map-pin" aria-hidden="true"></i><span>${esc(e.a || e.p)}${e.ll ? ` <em class="km">· ${kmShort(e.ll)}</em>` : ''}</span></div></span>
-    <span class="r">${price(e)}${kid(e)}${isLive(e) ? `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>${left(e) <= 30 ? '-' + left(e) + "'" : 'Live'}</span>` : ''}${isFinite(e.e) && count(e) ? `<span class="n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : ''}</span></button>`;
+    <span class="r">${price(e)}${sagraTag(e)}${kid(e)}${isLive(e) ? `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>${left(e) <= 30 ? '-' + left(e) + "'" : 'Live'}</span>` : ''}${isFinite(e.e) && count(e) ? `<span class="n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : ''}</span></button>`;
 }
 let toolsX = 0;
-const fromRow = sort => `<div class="fromrow"><button class="from" id="fromBtn" aria-label="Parto da ${esc(homeName())}: cambia"><i class="ti ti-current-location" aria-hidden="true"></i><span>da <b>${esc(homeName())}</b></span></button>${sort ? `<button class="nearbtn" id="nearBtn" aria-pressed="${near}" aria-label="Ordina dal più vicino"><i class="ti ti-arrows-sort" aria-hidden="true"></i>più vicini</button>` : ''}${kidsPage() ? `<button class="nearbtn" id="freeBtn" aria-pressed="${kidsFree}"><i class="ti ti-gift" aria-hidden="true"></i>gratis</button>` : only === 'kids' && !q.trim() ? `<button class="nearbtn" id="allDaysBtn"><i class="ti ti-calendar" aria-hidden="true"></i>tutti i giorni</button>` : ''}</div>`;
-const wireFrom = () => { if ($('freeBtn')) $('freeBtn').onclick = () => { kidsFree = !kidsFree; render(); }; if ($('allDaysBtn')) $('allDaysBtn').onclick = () => { kidsAll = true; drawDays(); render(); $('panel').scrollTop = 0; };
+const fromRow = sort => `<div class="fromrow"><button class="from" id="fromBtn" aria-label="Parto da ${esc(homeName())}: cambia"><i class="ti ti-current-location" aria-hidden="true"></i><span>da <b>${esc(homeName())}</b></span></button>${sort ? `<button class="nearbtn" id="nearBtn" aria-pressed="${near}" aria-label="Ordina dal più vicino"><i class="ti ti-arrows-sort" aria-hidden="true"></i>più vicini</button>` : ''}${kidsPage() ? (only === 'kids' ? `<button class="nearbtn" id="freeBtn" aria-pressed="${kidsFree}"><i class="ti ti-gift" aria-hidden="true"></i>gratis</button>` : '') : SPEC[only] && !q.trim() ? `<button class="nearbtn" id="allDaysBtn"><i class="ti ti-calendar" aria-hidden="true"></i>tutti i giorni</button>` : ''}</div>`;
+const wireFrom = () => { if ($('freeBtn')) $('freeBtn').onclick = () => { kidsFree = !kidsFree; render(); }; document.querySelectorAll('.agebtn').forEach(b => { b.onclick = () => { kidsAge = kidsAge === +b.dataset.a ? null : +b.dataset.a; render(); }; }); if ($('allDaysBtn')) $('allDaysBtn').onclick = () => { kidsAll = true; drawDays(); render(); $('panel').scrollTop = 0; };
   if ($('fromBtn')) $('fromBtn').onclick = openHome; if ($('nearBtn')) $('nearBtn').onclick = () => { near = !near; store.set('near', near); render(); }; };
 const setHome = h => { home = h; store.set('home', h); meMk.setLngLat(origin()); meLabel(); close(); toast('Ora le distanze partono da ' + homeName() + '.'); };
 function openHome() {
@@ -652,18 +679,18 @@ function drawPanel() {
     const list = visible(), timed = list.filter(e => isFinite(e.e)), F = q.trim() ? find(q.trim().toLowerCase()) : null, evAll = timed.filter(e => !e.demo), ev = F ? evAll.filter(e => !F.around.has(e.id)) : evAll, aro = F ? evAll.filter(e => F.around.has(e.id)).sort((x, y) => x.s - y.s) : [], fake = timed.filter(e => e.demo), d = new Date(); if (typeof when === 'number') d.setDate(d.getDate() + when);
     const nx = ev.length ? null : nextDay();
     const nxBtn = nx ? `<button class="sf-btn sf-btn--primary gonext" id="goNext" data-o="${nx.o}"><i class="ti ti-arrow-right" aria-hidden="true"></i>${nx.o === 'later' ? 'Guarda più avanti' : 'Vai a ' + nx.n}</button>` : '';
-    const nEv = ev.length, nSt = ev.filter(star).length, kd = only === 'kids' ? ' per i più piccoli' : '';
+    const nEv = ev.length, nSt = ev.filter(star).length, kd = only === 'kids' ? ' per i più piccoli' : only === 'sagre' ? ' tra le sagre' : '';
     const tags = Object.entries(ev.reduce((o, e) => { const h = hash(e); if (h) o[h] = (o[h] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    const showFrom = only !== 'note' && (list.length > 0 || only === 'kids'), showTags = tags.length > 1 || (tags.length > 0 && q.trim()[0] === '#');
+    const showFrom = only !== 'note' && (list.length > 0 || !!SPEC[only]), showTags = tags.length > 1 || (tags.length > 0 && q.trim()[0] === '#');
     const KP = kidsPage(), nFree = ev.filter(e => e.price && e.price[0] === 'f').length;
-    const title = only === 'note' ? 'Note' : KP ? 'Per i più piccoli' : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'later' ? 'Più avanti' : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
-    p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : KP ? (nEv ? (nEv === 1 ? '1 cosa' : nEv + ' cose') + (kidsFree ? ' gratis' : '') + ' da fare con i bambini, da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' + (!kidsFree && nFree ? (nFree === 1 ? ' Una è gratis.' : ' ' + nFree + ' sono gratis.') : '') : 'Per ora non c’è niente' + (kidsFree ? ' di gratuito' : '') + ' in programma per i più piccoli.') : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
+    const title = only === 'note' ? 'Note' : KP ? SPEC[only].n : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'later' ? 'Più avanti' : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
+    p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : KP && only === 'sagre' ? (nEv ? (nEv === 1 ? '1 sagra' : nEv + ' sagre') + ' in programma, da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' : 'Per ora non c’è nessuna sagra in programma.') : KP ? (nEv ? (nEv === 1 ? '1 cosa' : nEv + ' cose') + (kidsFree ? ' gratis' : '') + ' da fare con i bambini' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + ', da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' + (!kidsFree && nFree ? (nFree === 1 ? ' Una è gratis.' : ' ' + nFree + ' sono gratis.') : '') + ageNote() : 'Per ora non c’è niente' + (kidsFree ? ' di gratuito' : '') + ' in programma per i più piccoli' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + '.' + ageNote()) : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${KP && only === 'kids' ? agesRow() : ''}${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
       ${only === 'note' ? marksBlock() : ''}
       ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : KP ? byDay(ev, false) : when === 'later' && !q.trim() ? byDay(ev, !only) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e)))}${typeof when === 'number' && !only && !q.trim() ? recBlock(when) : ''}${block('Nei dintorni, entro 12 km', aro)}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
         : block(near ? 'Posti qui vicino' : 'Posti da vedere', near ? list.filter(e => !isFinite(e.e)).sort(byDist).slice(0, 5) : list.filter(e => !isFinite(e.e) && (!e.pk || e.r === 1)).slice(0, 5)) + (PLACES.length && !only ? `<button class="sf-btn morepoi" id="morePoi"><i class="ti ti-map-search" aria-hidden="true"></i>Tutti i ${PLACES.length} posti e le leggende</button>` : '')}
       ${only === 'poi' && !q.trim() && LORE.length ? `<div class="group is-lore">Si racconta in Friuli · ${LORE.length}</div><p class="sf-small lore-lead">Creature, fiabe, riti e storie che non stanno in un punto solo. Tocca un titolo per leggerla.</p>${loreBlock(LORE)}` : ''}
       ${only !== 'note' && loreHit(q).length ? `<div class="group is-lore">Si racconta in Friuli · ${loreHit(q).length}</div>${loreHit(q).map(loreCard).join('')}` : ''}
-      ${list.length || only === 'note' || loreHit(q).length ? '' : nx && !q.trim() ? nxBtn : `<div class="empty sf-body">${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese. Puoi anche scrivere «stasera», «domani» o «gratis».` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
+      ${list.length || only === 'note' || loreHit(q).length ? '' : nx && !q.trim() ? ill('gatto', 'ill-empty') + nxBtn : `<div class="empty sf-body">${ill('gatto', 'ill-empty')}${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese. Puoi anche scrivere «stasera», «domani» o «gratis».` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
     wireFrom();
     if ($('tools')) { $('tools').scrollLeft = toolsX; $('tools').onscroll = () => { toolsX = $('tools').scrollLeft; }; $('tools').addEventListener('wheel', ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && $('tools').scrollWidth > $('tools').clientWidth) { $('tools').scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false }); }
     if ($('goNext')) $('goNext').onclick = () => { when = $('goNext').dataset.o === 'later' ? 'later' : +$('goNext').dataset.o; drawDays(); render(); $('panel').scrollTop = 0; };
@@ -676,12 +703,12 @@ function drawPanel() {
       ${list.length ? list.map(row).join('') : `<div class="empty sf-body">Ancora niente. Apri un evento e premi «Ci vado».</div>`}`;
   } else {
     const pins = (cloud ? R.pins.filter(e => e.mine) : mine).filter(e => e.e > Date.now()), wrote = Object.values(myNotes).reduce((n, a) => n + a.length, 0);
-    p.innerHTML = `<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi, e il posto da cui parti.</p>
+    p.innerHTML = `${ill('mandi', 'ill-me')}<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi, e il posto da cui parti.</p>
       <form class="nick" id="nickF"><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nick" maxlength="20" placeholder="Es. marta.ud" value="${esc(nick)}"></label><button class="sf-btn sf-btn--primary">Salva</button></form>
       <div class="stats"><div><b>${pins.length}</b><span>pin attaccati</span></div><div><b>${going.length}</b><span>ci vado</span></div><div><b>${wrote}</b><span>messaggi</span></div></div>
       <div class="group">I tuoi pin · ${pins.length}</div>
       ${pins.length ? pins.map(row).join('') : `<div class="empty sf-body" style="margin-top:12px">Non hai ancora attaccato niente. Premi «Attacca» sulla mappa.</div>`}
-      <p class="sf-small" style="color:var(--text-muted);margin-top:24px">In questo prototipo pin, messaggi e profilo restano solo su questo dispositivo.</p>`;
+      <p class="sf-small" style="color:var(--text-muted);margin-top:24px">${cloud ? 'Pin, messaggi, voti e soprannome li vede chi usa la mappa. Il posto da cui parti resta solo su questo dispositivo.' : 'In questo prototipo pin, messaggi e profilo restano solo su questo dispositivo.'}</p>`;
     $('nickF').onsubmit = ev => { ev.preventDefault(); nick = $('nick').value.trim().replace(/^@/, '').slice(0, 24); store.set('nick', nick); toast(nick ? 'Mandi @' + nick + '!' : 'Soprannome tolto.'); if (cloud && nick) cloud.nick(nick).then(sync, fail); };
   }
 }
@@ -894,12 +921,12 @@ function addLive(rows) {
     const u = r.src1 && S(r.src1.u); if (!u || !/^https:\/\//.test(u) || urls.has(u) || !S(r.a || r.p)) return;
     const pr = Array.isArray(r.price) && (r.price[0] === 'f' || r.price[0] === 'p') ? [r.price[0], S(r.price[1]) || null] : undefined;
     EVENTS.push({ id: S(r.id), c: r.c, t: S(r.t).slice(0, 140), s: r.s, e: r.e, p: S(r.p) || S(r.a), a: S(r.a) || S(r.p), ll: [+r.ll[0], +r.ll[1]], d: S(r.d), g: 0, tag: S(r.tag).slice(0, 40) || CATS[r.c].n,
-      f: r.f === 't' || r.f === 'o' ? r.f : undefined, demo: false, price: pr, kids: r.kids === true, src1: { n: S(r.src1.n).slice(0, 60) || 'fonte', u }, own: true });
+      f: r.f === 't' || r.f === 'o' ? r.f : undefined, demo: false, price: pr, kids: r.kids === true, sagra: r.sagra === true || undefined, eta: typeof r.eta === 'number' && r.eta >= 0 && r.eta < 100 ? r.eta : S(r.eta).slice(0, 24) || undefined, src1: { n: S(r.src1.n).slice(0, 60) || 'fonte', u }, own: true });
     ids.add(r.id); urls.add(u); n++;
   });
   return n;
 }
-const liveReady = location.protocol.startsWith('http') ? fetch('eventi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(rows => { if (addLive(rows) && !document.activeElement?.matches?.('input,textarea')) render(); }).catch(() => {}) : Promise.resolve();
+const liveReady = location.protocol.startsWith('http') ? fetch('eventi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(rows => { if (addLive(rows)) { if (hasSagre() !== sagreOn) drawCats(); if (!document.activeElement?.matches?.('input,textarea')) render(); } }).catch(() => {}) : Promise.resolve();
 /* aperta da un link a una scheda: si va al suo giorno e la si apre. Se l'evento non è tra quelli di casa
    si aspetta il file del mattino prima di dire che non c'è più (al massimo 6 secondi). */
 (() => { let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) {} if (!id) return;
@@ -911,6 +938,7 @@ $('add').classList.add('is-hello'); setTimeout(() => $('add').classList.remove('
 map.once('load', () => { drawPins(visible()); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
 setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);
   if (selected && !byId(selected)) close(); else if (!document.activeElement?.matches?.('input,textarea')) render(); }, 30e3);
+if (DD && $('intro')) $('intro').querySelector('.intro-tag')?.insertAdjacentHTML('afterend', ill('linea', 'ill-linea'));
 if (cloud) { sync(); setInterval(sync, 20e3); addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); if (nick.trim()) cloud.nick(nick.trim()).catch(() => {}); }
 addEventListener('claude:export', e => e.detail.setRows('#panel', visible().map(x => ({ Evento: x.t, Categoria: CATS[x.c].n, Quando: span(x), Dove: x.p, Descrizione: x.d }))));
 }

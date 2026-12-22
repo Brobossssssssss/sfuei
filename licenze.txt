@@ -1,4 +1,7 @@
-sfuei usa simboli di due raccolte libere, ridisegnati sulla propria griglia (vedi art.js).
+sfuei usa simboli di due raccolte libere, ridisegnati sulla propria griglia (vedi art.js): oggi sono i timbri dei posti
+sulla mappa. Dal 22 dicembre 2026 i simboli degli eventi, le icone dei comandi, le cornici, le righe e i disegni grandi
+sono disegnati a mano apposta per sfuei (doodle.js, font/sfuei-penna.woff2, icon/penna-*.svg) e non vengono da raccolte.
+La pagina carica ancora il carattere di icone Tabler, di riserva, per le icone non ancora ridisegnate.
 
 Dati geografici: il bordo della regione (edge.js) e l'elenco dei comuni con il loro punto di partenza (towns.js)
 sono ricavati dai confini amministrativi ISTAT nella raccolta openpolis/geojson-italy

@@ -1439,3 +1439,51 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root .nb .sq svg{width:20px;height:20px}
 :root .nb>i{font-size:18px}
 :root .rec-lead{margin:-6px 0 12px;color:var(--text-secondary)}
+
+/* ---------- v30 · DOODLE: i disegni grandi (ci sono solo se la pagina carica doodle.js) ---------- */
+:root svg.ill{display:block;color:var(--ink);flex:none;height:auto}
+:root .ill-empty{width:128px;margin:10px 0 12px 6px}
+:root .empty .ill-empty{margin:0 0 8px}
+:root .ill-rec{float:right;width:40px;margin:-34px 6px 2px 12px}
+:root .ill-me{float:right;width:50px;margin:-4px 8px 0 12px}
+:root .ill-linea{width:min(88%,330px);margin:16px auto 2px}
+/* ============ v30 · ETÀ E SAGRE ============ */
+/* sagre: la tovaglia a quadretti. Il cartellino in alto è speciale come «Per i più piccoli» e c'è solo quando ne è in programma almeno una */
+.c-sagre{--c:#FF8A75}
+:root #cats .sf-chip.c-sagre.is-on,:root .price.sagra,:root .sq.c-sagre{background-color:var(--field);background-image:linear-gradient(90deg,rgba(236,58,44,.4) 50%,transparent 50%),linear-gradient(rgba(236,58,44,.4) 50%,transparent 50%);background-size:8px 8px}
+.price.sagra{color:var(--ink);border-color:var(--ink)}
+.price.sagra svg.art{width:14px;height:14px;flex:none}
+.price.age{background:var(--field);color:var(--ink);border-color:var(--ink)}
+.sf-sheet .prices .price.sagra,.sf-sheet .prices .price.age{font-size:13px;padding:6px 11px;border:2px solid var(--ink);border-radius:5px;letter-spacing:.03em;gap:6px}
+.sf-sheet .prices .price.sagra svg.art{width:16px;height:16px}
+:root .sf-sheet .prices .price.sagra,:root .sf-sheet .prices .price.age{font-family:var(--font-block);font-weight:400;text-transform:lowercase;letter-spacing:.03em}
+/* due cartellini speciali in fila: un solo stacco tratteggiato, davanti al primo */
+:root #cats .sf-chip.is-special+.sf-chip.is-special{margin-left:0}
+:root #cats .sf-chip.is-special+.sf-chip.is-special::before{display:none}
+/* quanti anni ha: i pulsanti dell'età nella pagina «Per i più piccoli» */
+:root .ages{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+:root .ages small{font:500 21px/1 var(--font-hand);color:var(--ink);margin-right:4px;white-space:nowrap}
+:root .agebtn{padding:0 10px;min-width:46px;justify-content:center}
+:root .panel .ages + .tools{margin-top:0}
+/* ============ fine v30 · età e sagre ============ */
+/* ============ v30 · TUTTO A MANO ============
+   Generato da prove/doodle/app_build.py: non modificare a mano. Vale con la classe penna su <html>. */
+@font-face{font-family:"Sfuei Penna";src:url(font/sfuei-penna.woff2) format("woff2");font-display:block}
+/* le icone dei comandi: il nostro carattere a penna; quello di libreria resta dietro, per le icone che non abbiamo disegnato */
+:root.penna .ti{font-family:"Sfuei Penna","tabler-icons"!important}
+:root.penna{--fr1:url(icon/penna-c1.svg);--fr2:url(icon/penna-c2.svg);--fr3:url(icon/penna-c3.svg);--fr4:url(icon/penna-c4.svg);--frp:url(icon/penna-p.svg);--ln1:url(icon/penna-r1.svg);--ln2:url(icon/penna-r2.svg);--ln3:url(icon/penna-r3.svg)}
+/* cornici: stessa misura del bordo di prima, ma tirate a mano; quattro disegni che si alternano */
+:root.penna .sf-btn:not(.sf-btn--ghost),:root.penna .sf-going,:root.penna .from,:root.penna .nearbtn,:root.penna .mini,:root.penna .nb,:root.penna .sf-chip,:root.penna .sf-input,:root.penna .price,:root.penna .addmenu button,:root.penna .durs button,:root.penna .hlist button,:root.penna .legbtn,:root.penna .pin-k{border-image:var(--fr1) 30 / 12px / 3px stretch!important}
+:root.penna .sf-btn:not(.sf-btn--ghost):nth-child(4n+2),:root.penna .sf-going:nth-child(4n+2),:root.penna .from:nth-child(4n+2),:root.penna .nearbtn:nth-child(4n+2),:root.penna .mini:nth-child(4n+2),:root.penna .nb:nth-child(4n+2),:root.penna .sf-chip:nth-child(4n+2),:root.penna .sf-input:nth-child(4n+2),:root.penna .price:nth-child(4n+2),:root.penna .addmenu button:nth-child(4n+2),:root.penna .durs button:nth-child(4n+2),:root.penna .hlist button:nth-child(4n+2),:root.penna .legbtn:nth-child(4n+2),:root.penna .pin-k:nth-child(4n+2){border-image-source:var(--fr2)!important}
+:root.penna .sf-btn:not(.sf-btn--ghost):nth-child(4n+3),:root.penna .sf-going:nth-child(4n+3),:root.penna .from:nth-child(4n+3),:root.penna .nearbtn:nth-child(4n+3),:root.penna .mini:nth-child(4n+3),:root.penna .nb:nth-child(4n+3),:root.penna .sf-chip:nth-child(4n+3),:root.penna .sf-input:nth-child(4n+3),:root.penna .price:nth-child(4n+3),:root.penna .addmenu button:nth-child(4n+3),:root.penna .durs button:nth-child(4n+3),:root.penna .hlist button:nth-child(4n+3),:root.penna .legbtn:nth-child(4n+3),:root.penna .pin-k:nth-child(4n+3){border-image-source:var(--fr3)!important}
+:root.penna .sf-btn:not(.sf-btn--ghost):nth-child(4n),:root.penna .sf-going:nth-child(4n),:root.penna .from:nth-child(4n),:root.penna .nearbtn:nth-child(4n),:root.penna .mini:nth-child(4n),:root.penna .nb:nth-child(4n),:root.penna .sf-chip:nth-child(4n),:root.penna .sf-input:nth-child(4n),:root.penna .price:nth-child(4n),:root.penna .addmenu button:nth-child(4n),:root.penna .durs button:nth-child(4n),:root.penna .hlist button:nth-child(4n),:root.penna .legbtn:nth-child(4n),:root.penna .pin-k:nth-child(4n){border-image-source:var(--fr4)!important}
+:root.penna #cats .sf-chip.is-special{border-image:var(--frp) 50 / 20px / 3px stretch!important}
+/* righe sotto i titoli e sopra la barra delle azioni */
+:root.penna .group,:root.penna .nearby>b{border-bottom:3px solid transparent;border-image:var(--ln1) 0 0 14 0 / 0 0 7px 0 / 0 0 3px 0 stretch}
+:root.penna .group:nth-of-type(2n),:root.penna .group.is-sub{border-image-source:var(--ln2)}
+:root.penna .group:nth-of-type(3n){border-image-source:var(--ln3)}
+:root.penna .actbar{border-top:2px solid transparent;border-image:var(--ln3) 14 0 0 0 / 7px 0 0 0 / 3px 0 0 0 stretch}
+/* le puntine non sono cerchi fatti col compasso */
+:root.penna .row::before,:root.penna .where::before,:root.penna .mini .sf-card__tape,:root.penna .sf-sheet__grip,:root.penna .addmenu button::before{border-radius:46% 54% 57% 43% / 55% 45% 52% 48%}
+:root.penna .row:nth-of-type(2n)::before,:root.penna .mini:nth-child(2n) .sf-card__tape{border-radius:55% 45% 48% 52% / 46% 56% 44% 54%}
+/* ============ fine v30 · tutto a mano ============ */
