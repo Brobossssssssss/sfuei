@@ -36,7 +36,19 @@ window.SFCloud = (() => {
     },
     async nick(nick) { const s = await session(); return post('profiles', { id: s.uid, nick }, 'resolution=merge-duplicates,return=minimal'); },
     async addPin(row) { return (await post('pins', row))[0]; },
-    delPin: id => rest('pins?id=eq.' + enc(id), { method: 'DELETE' }),
+    /* Foto dei pin: un JPEG nel deposito "pin-foto", nella cartella di chi lo carica. Nel pin (campo photo) va solo il percorso.
+       addPhoto riceve la foto già ridotta (data URL o Blob JPEG, massimo 512 KB) e restituisce il percorso da passare ad addPin. */
+    photoUrl: path => path ? cfg.url + '/storage/v1/object/public/pin-foto/' + path : null,
+    async addPhoto(photo) { const s = await session(), blob = typeof photo === 'string' ? await (await fetch(photo)).blob() : photo;
+      if (blob.type !== 'image/jpeg' || blob.size > 524288) throw Object.assign(new Error('La foto deve essere un JPEG sotto i 512 KB.'), { status: 413 });
+      const path = s.uid + '/' + crypto.randomUUID() + '.jpg';
+      const r = await fetch(cfg.url + '/storage/v1/object/pin-foto/' + path, { method: 'POST', body: blob, headers: { apikey: cfg.key, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'image/jpeg' } });
+      if (!r.ok) throw Object.assign(new Error('Foto non caricata (' + r.status + ')'), { status: r.status });
+      return path; },
+    async delPhoto(path) { const s = await session();
+      return fetch(cfg.url + '/storage/v1/object/pin-foto/' + path, { method: 'DELETE', headers: { apikey: cfg.key, Authorization: 'Bearer ' + s.access_token } }).then(r => r.ok); },
+    /* delPin(id, photo): se il pin aveva una foto, passarne il percorso per togliere anche il file. */
+    delPin(id, photo) { if (photo) this.delPhoto(photo).catch(() => {}); return rest('pins?id=eq.' + enc(id), { method: 'DELETE' }); },
     async go(target, on) { const s = await session();
       return on ? post('goings', { target }, 'resolution=ignore-duplicates,return=minimal') : rest('goings?target=eq.' + enc(target) + '&who=eq.' + s.uid, { method: 'DELETE' }); },
     say: (target, body) => post('notes', { target, body }, 'return=minimal'),

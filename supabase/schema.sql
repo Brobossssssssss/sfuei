@@ -26,6 +26,9 @@ create table if not exists pins (
   created_at timestamptz not null default now()
 );
 create index if not exists pins_time on pins (ends_at);
+-- Foto del pin: solo il percorso del file nel deposito "pin-foto", sempre nella cartella di chi ha attaccato il pin
+alter table pins add column if not exists photo text
+  check (photo is null or photo ~ ('^' || author::text || '/[0-9a-f-]{36}[.]jpg$'));
 
 -- "Ci vado": target è l'id di un evento (es. 'r12') o di un pin (uuid in testo)
 create table if not exists goings (
@@ -168,6 +171,27 @@ begin
         || coalesce(' using (' || r.rows_ok || ')', '') || coalesce(' with check (' || r.new_ok || ')', '');
     else
       execute format('create policy %I on public.%I for %s to %s', r.name, r.tbl, r.cmd, coalesce(r.who, 'public'))
+        || coalesce(' using (' || r.rows_ok || ')', '') || coalesce(' with check (' || r.new_ok || ')', '');
+    end if;
+  end loop;
+end $$;
+
+-- Deposito delle foto dei pin: pubblico in lettura, solo JPEG fino a 512 KB.
+-- Ognuno carica e toglie solo dentro la propria cartella (il nome della cartella è la sua identità).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('pin-foto', 'pin-foto', true, 524288, array['image/jpeg'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+do $$
+declare r record;
+begin
+  for r in select * from (values
+    ('sfuei: carica la tua foto', 'insert', null, $q$bucket_id = 'pin-foto' and (storage.foldername(name))[1] = auth.uid()::text$q$),
+    ('sfuei: vedi le tue foto', 'select', $q$bucket_id = 'pin-foto' and (storage.foldername(name))[1] = auth.uid()::text$q$, null),
+    ('sfuei: togli la tua foto', 'delete', $q$bucket_id = 'pin-foto' and (storage.foldername(name))[1] = auth.uid()::text$q$, null)
+  ) as t(name, cmd, rows_ok, new_ok) loop
+    if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = r.name) then
+      execute format('create policy %I on storage.objects for %s to authenticated', r.name, r.cmd)
         || coalesce(' using (' || r.rows_ok || ')', '') || coalesce(' with check (' || r.new_ok || ')', '');
     end if;
   end loop;
