@@ -10,6 +10,11 @@ on:
     - cron: '7 13 * * *'
       timezone: 'Europe/Rome'
   workflow_dispatch:
+    inputs:
+      sonda:
+        description: 'Solo prova dei siti in aggiorna/sonda.txt (non tocca gli eventi)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,7 +34,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Prova i siti di sonda.txt
+        if: ${{ inputs.sonda }}
+        run: node aggiorna/sonda.mjs
       - name: Legge le fonti e riscrive eventi.json
+        if: ${{ !inputs.sonda }}
         run: node aggiorna/aggiorna.mjs
         env:
           TZ: Europe/Rome
