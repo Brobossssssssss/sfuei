@@ -9,6 +9,7 @@ Entra solo quello che il programma può verificare da solo:
 - l'orario viene dal calendario della fonte (se manca la fine, la stima e mette `f: "o"`, come in `data.js`);
 - la sala deve essere in `luoghi.json`, dove indirizzo e posizione sono stati controllati a mano;
 - il prezzo c'è solo se la fonte lo scrive;
+- la fascia d'età (`eta`: `"3+"` = dai 3 anni, `"1-3"` = da 1 a 3 anni) c'è solo se la fonte la scrive nel testo o nella categoria;
 - gli eventi già raccolti a mano in `data.js` (stessa sala alla stessa ora, o stesso indirizzo web) non vengono ripetuti;
 - gli eventi finiti spariscono al giro dopo.
 

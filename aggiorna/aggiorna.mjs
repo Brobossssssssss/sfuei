@@ -87,6 +87,14 @@ function prezzo(ev, fonte, desc) {
   return undefined;
 }
 
+/* ---------- età: solo se la fonte la scrive. '3+' = dai 3 anni, '1-3' = da 1 a 3 anni ---------- */
+function eta(txt) {
+  let m = /\bda(?:i|gli)?\s+(\d{1,2})\s+(?:a|ai|agli)\s+(\d{1,2})\s+anni/i.exec(txt) || /\b(\d{1,2})\s?[-–\/]\s?(\d{1,2})\s+anni/i.exec(txt);
+  if (m && +m[1] < +m[2] && +m[2] <= 18) return `${+m[1]}-${+m[2]}`;
+  m = /\b(?:dai|dagli)\s+(\d{1,2})\s+anni(?!\s+d[ie]l?l?[aeo]?\b)/i.exec(txt) || /\bda\s+(\d{1,2})\s+anni\s+in\s+su/i.exec(txt) || /\bet[aà]\s+consigliata:?\s+(?:da(?:i|gli)?\s+)?(\d{1,2})\b/i.exec(txt);
+  return m && +m[1] >= 1 && +m[1] <= 16 ? `${+m[1]}+` : undefined;
+}
+
 /* ---------- lettura di una fonte ---------- */
 async function scarica(fonte, cfg) {
   if (DA) { const j = await leggi(path.join(DA, fonte.chiave + '.json')); if (!j) throw new Error('manca il file di prova'); return j.events || []; }
@@ -151,10 +159,11 @@ function converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste) {
   }
   const desc = testo(ev.description);
   const pr = prezzo(ev, fonte, desc);
+  const anni = eta([...(Array.isArray(ev.categories) ? ev.categories : []).map(c => entita(c.name)), t, desc].join(' · '));
   const d = fonte.estratto && desc ? (desc.length > 170 ? desc.slice(0, 170).replace(/\s+\S*$/, '') + '…' : desc)
     : `Dal calendario di ${fonte.nome}. Programma e dettagli sul sito della fonte.`;
   return repliche.map(([s, e, f], i) => ({ id: `a-${fonte.chiave}-${ev.id}${i ? '-' + (i + 1) : ''}`, c: r.c || 'cultura', t: t + (r.dopo_titolo || ''), s, e, p: l.p, ll: [lon, lat], d, g: 0, a: l.a,
-    tag: r.tag, f, demo: false, price: pr, kids, src1: { n: fonte.nome, u: ev.url }, own: false, auto: true }));
+    tag: r.tag, f, demo: false, price: pr, kids, eta: anni, src1: { n: fonte.nome, u: ev.url }, own: false, auto: true }));
 }
 
 /* ---------- eventi raccolti a mano (data.js): vincono loro, niente doppioni ---------- */
