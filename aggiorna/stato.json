@@ -1,5 +1,5 @@
 {
- "quando": "2026-12-22T15:05:58.485Z",
+ "quando": "2026-12-22T15:08:13.677Z",
  "fonti": {
   "pasolini": {
    "letti": 20,
@@ -14,21 +14,18 @@
   "triestecultura": {
    "letti": 13,
    "entrati": 5,
-   "gia_a_mano": 5
+   "gia_a_mano": 7
   },
   "ortoteatro": {
    "letti": 70,
-   "entrati": 11,
-   "gia_a_mano": 16
+   "entrati": 12,
+   "gia_a_mano": 20
   }
  },
  "fallimenti": {},
- "totale": 35,
- "da_controllare": 39,
+ "totale": 36,
+ "da_controllare": 20,
  "categorie_non_previste": [
-  "ortoteatro: Cinema adulti",
-  "ortoteatro: Escursione",
-  "ortoteatro: Piancavallo",
-  "pasolini: Teatro a merenda"
+  "ortoteatro: Piancavallo"
  ]
 }
