@@ -54,10 +54,11 @@ html = once(r'<meta name="claude:search"[^>]*>\n?', f'''<meta name="description"
 html = once(r'<script src="lib/maplibre-gl\.js"></script>',
             '<script src="config.js"></script>\n<script src="cloud.js"></script>\n<script src="lib/maplibre-gl.js"></script>\n<script src="live.js"></script>', html)
 # Telefoni col tema scuro (Samsung Internet, Chrome): senza questa dichiarazione il browser ricolora la pagina a modo suo.
-# La pagina dichiara di avere già i suoi colori anche col tema scuro; l'aspetto non cambia da nessuna parte.
+# La pagina dichiara nel meta ciò che style.css dice già (color-scheme: dark = "i miei colori vanno bene anche al buio"):
+# i browser basati su Chromium guardano il meta, non il CSS, per decidere se ricolorare. L'aspetto non cambia da nessuna parte.
 if 'name="color-scheme"' not in html:
     html = once(r'<meta name="viewport"[^>]*>', None, html) if False else re.sub(
-        r'(<meta name="viewport"[^>]*>)', r'\1\n<meta name="color-scheme" content="light dark">', html, count=1)
+        r'(<meta name="viewport"[^>]*>)', r'\1\n<meta name="color-scheme" content="dark">', html, count=1)
     html = once(r'<link rel="stylesheet" href="style\.css">',
                 '<link rel="stylesheet" href="style.css">\n<style>@media (prefers-color-scheme: dark){:root{color-scheme:dark}}</style>', html)
 (DST / 'index.html').write_text(html, encoding='utf-8')
