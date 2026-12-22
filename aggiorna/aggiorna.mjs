@@ -42,7 +42,7 @@ const testo = html => entita(String(html ?? '').replace(/<br\s*\/?>/gi, ', ').re
 /* chiave di confronto: minuscole, senza accenti né punteggiatura */
 const norma = s => entita(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-const PICCOLE = new Set('di del dello della dei degli delle da dal dalla e ed il lo la i gli le un una uno in a ad al alla con per su tra fra o the of and'.split(' '));
+const PICCOLE = new Set('di del dello della dei degli delle da dal dalla e ed il lo la i gli le un una uno in a ad al alla con per su tra fra o col coi nel nello nella nei negli nelle sul sullo sulla sui sulle come che non si se ma the of and'.split(' '));
 /* I titoli TUTTI IN MAIUSCOLO diventano leggibili; le sigle corte da sole restano come sono. */
 function titolo(html) {
   let t = testo(html).replace(/\s*\[[^\]]*\]\s*$/, '').replace(/^[,\s]+|[,\s]+$/g, '');
@@ -54,7 +54,8 @@ function titolo(html) {
     const lettere = parole.slice(i, j).join('').replace(/[^A-ZÀ-Ý]/g, '').length;
     if (j - i > 1 || lettere > 4) for (let k = i; k < j; k++) {
       const p = parole[k].toLowerCase();
-      parole[k] = k > i && PICCOLE.has(p.replace(/[^a-zà-ÿ]/g, '')) ? p : p.replace(/(^|[\s'’“"(\-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase());
+      const dopoPunto = k > i && /[.!?:–—-]$/.test(parole[k - 1]);                 // dopo un punto o un trattino si riparte con la maiuscola
+      parole[k] = k > i && !dopoPunto && PICCOLE.has(p.replace(/[^a-zà-ÿ]/g, '')) ? p : p.replace(/(^|[“"(\-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase());
     }
     i = j;
   }
@@ -81,7 +82,7 @@ function prezzo(ev, fonte, desc) {
   }
   if (voci.length) return ['p', voci.join(', ')];
   if (/\d/.test(cost)) return ['p', euro(cost) || cost];
-  if (/ingresso\s+(gratuito|libero|gratis)|entrata\s+(libera|gratuita)|partecipazione\s+gratuita/i.test(desc))
+  if (/(ingresso|entrata|partecipazione)\s+(è\s+)?(gratuit[oa]|liber[oa]|gratis)/i.test(desc))
     return /esaurimento/i.test(desc) ? ['f', 'fino a esaurimento dei posti'] : ['f'];
   return undefined;
 }
@@ -124,7 +125,7 @@ function luogo(ev, fonte, luoghi) {
 function converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste) {
   const t = titolo(ev.title), s0 = utc(ev.utc_start_date), e0 = utc(ev.utc_end_date);
   const v = ev.venue && !Array.isArray(ev.venue) ? ev.venue : {};
-  const dubbio = motivo => { if (!(s0 < ADESSO)) dubbi.push({ fonte: fonte.chiave, id: ev.id, titolo: t, quando: Number.isFinite(s0) ? quando(s0) : null, motivo,
+  const dubbio = motivo => { if (!(s0 < ADESSO) && !mano.some(m => m.src1?.u === ev.url)) dubbi.push({ fonte: fonte.chiave, id: ev.id, titolo: t, quando: Number.isFinite(s0) ? quando(s0) : null, motivo,
     luogo: v.venue ? { nome: entita(v.venue), indirizzo: entita(v.address || ''), citta: entita(v.city || '') } : null, url: ev.url }); return []; };
   if (!t || !ev.id || !/^https:\/\//.test(ev.url || '')) return [];
   if (!Number.isFinite(s0)) return dubbio('orario non leggibile');
@@ -152,7 +153,7 @@ function converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste) {
   const pr = prezzo(ev, fonte, desc);
   const d = fonte.estratto && desc ? (desc.length > 170 ? desc.slice(0, 170).replace(/\s+\S*$/, '') + '…' : desc)
     : `Dal calendario di ${fonte.nome}. Programma e dettagli sul sito della fonte.`;
-  return repliche.map(([s, e, f], i) => ({ id: `a-${fonte.chiave}-${ev.id}${i ? '-' + (i + 1) : ''}`, c: r.c || 'cultura', t, s, e, p: l.p, ll: [lon, lat], d, g: 0, a: l.a,
+  return repliche.map(([s, e, f], i) => ({ id: `a-${fonte.chiave}-${ev.id}${i ? '-' + (i + 1) : ''}`, c: r.c || 'cultura', t: t + (r.dopo_titolo || ''), s, e, p: l.p, ll: [lon, lat], d, g: 0, a: l.a,
     tag: r.tag, f, demo: false, price: pr, kids, src1: { n: fonte.nome, u: ev.url }, own: false, auto: true }));
 }
 
