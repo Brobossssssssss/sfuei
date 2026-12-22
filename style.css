@@ -1550,3 +1550,131 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 .lg-heart{display:grid;place-items:center;width:28px;flex:none;font-size:25px}
 @media (prefers-reduced-motion:reduce){.sheet-fav.is-new .hrt,.pn-fav.is-new .hrt,.sf-pin.is-fav.is-new .pin-heart,.favp.is-new .hrt,.dot.is-fav.is-new .hrt{animation:none}.sheet-fav.is-new::after,:root .sf-pin.is-fav.is-new::after{display:none}}
 /* ============ fine v31 · preferiti ============ */
+/* ============ v32 · PIÙ MARCHIO ============ */
+/* Scelta di Roberto (22/12/2026, "Sì, tutta così"): muro lilla dappertutto, carattere Londrina su comandi e titoli,
+   etichette acide con la puntina, adesivi col bordo bianco, carta del muro coi disegni del marchio, motto in vista.
+   Si rimette in fondo ad app.css con strumenti/css32.py (dopo css30.py e css31.py). */
+@font-face{font-family:"Londrina Solid";src:url(font/londrina-solid.woff2) format("woff2");font-display:swap;size-adjust:108%}
+:root:root{--font-block:"Londrina Solid","Sfuei Block","Schibsted Grotesk",system-ui,sans-serif;
+  --foglio-paper:#EEE5DA;--foglio-built:#E2D6C8;--foglio-water:#9DB3F2;
+  --wall:#CBBFE6;--board:#CBBFE6;--paper:#F7F1EA;--paper-dim:#E9DFD4;--fold:#DAD0C2;--field:#FDF9F5;--nav:#221C2D;--tape:#F4EEE4;
+  --muro:url(icon/muro.svg);--fustella:#FFFDF8}
+:root:root .tabs{--nav:#221C2D}
+
+/* un muro solo: elenco, profilo, colonna del PC e apertura hanno la stessa carta della mappa */
+:root:root .panel,:root:root #side,:root:root .intro{background-color:var(--wall);background-image:var(--muro),var(--grain);background-size:300px 300px,auto}
+:root:root #app.on-board header{background-color:var(--wall)}
+:root:root .row::after{background:linear-gradient(135deg,var(--fold) 50%,var(--wall) 50%)}
+
+/* titoli di pagina: etichetta acida storta con la puntina rosa */
+:root:root .panel h2.sf-title{position:relative;display:inline-block;background:var(--acid);padding:2px 16px 6px 14px;font-size:44px;line-height:44px;transform:rotate(-2.5deg);box-shadow:4px 4px 0 0 var(--ink);margin:6px 12px 10px 0}
+:root:root .panel h2.sf-title::after{content:"";position:absolute;left:50%;top:-9px;width:15px;height:15px;margin-left:-8px;border-radius:46% 54% 57% 43%/55% 45% 52% 48%;background:var(--hot);box-shadow:0 0 0 2px var(--ink)}
+/* titoli dei gruppi: una passata di evidenziatore */
+:root:root .group{display:block;width:fit-content;max-width:100%;background:none;box-shadow:none;border-image:none;border:0;padding:0 6px;transform:rotate(-1deg);font-size:20px;background-image:linear-gradient(transparent 58%,var(--acid) 58%,var(--acid) 94%,transparent 94%)}
+:root:root .group.is-sub{background-image:linear-gradient(transparent 58%,rgba(255,46,136,.55) 58%,rgba(255,46,136,.55) 94%,transparent 94%)}
+
+/* il nome in scheda ha la voce del marchio */
+:root:root .sf-sheet .sf-display-l{font-family:var(--font-block);font-weight:400;font-size:40px;line-height:40px;letter-spacing:.005em}
+
+/* adesivi: bordo bianco della fustella e filo nero */
+:root:root .sf-pin:not(.is-fav):not(.has-ph){box-shadow:0 0 0 3px var(--fustella),0 0 0 4.5px var(--ink),5px 7px 0 3px rgba(10,10,10,.2)}
+:root:root .sf-pin.is-fav .pin-heart{filter:drop-shadow(0 0 0 var(--fustella)) drop-shadow(2px 4px 0 rgba(10,10,10,.3))}
+:root:root .row .sq{box-shadow:0 0 0 2.5px var(--fustella),0 0 0 4px var(--ink)}
+:root:root #cats .sf-chip:nth-child(odd){transform:rotate(-1.6deg)}
+:root:root #cats .sf-chip:nth-child(even){transform:rotate(1.3deg)}
+:root:root .row{box-shadow:5px 5px 0 0 rgba(10,10,10,.88)}
+
+/* il motto sul nastro del conteggio */
+:root:root #count::before{content:"la nostra mappa · ";color:var(--hot);font-weight:700}
+/* su telefono, quando c'è anche «N live», il nastro arriverebbe sotto il pulsante della legenda: lì il motto si toglie */
+@media (max-width:899px){:root:root #count:has(.sf-dot)::before{content:none}}
+
+/* Londrina è più stretto e più alto del blocco: i numeri dei giorni */
+:root:root #days button b{font-size:17px;letter-spacing:-.02em}
+
+/* ---- il logo «Ritaglio a penna» (scelto da Roberto il 22/12/2026): tessera ritagliata + etichetta col nome ---- */
+:root:root .top .brand{gap:5px}
+:root:root .top .brand .lg-tile{height:40px;width:40px;filter:none;overflow:visible}
+:root:root .top .brand .lg-lab{display:block;height:44px;width:auto;margin:-2px -2px 0 -1px;overflow:visible}
+@media (min-width:900px){:root:root .top{gap:8px}:root:root .top .brand .lg-tile{height:38px;width:38px}:root:root .search .sf-input::placeholder{font-size:21px}}
+@media (max-width:899px){:root:root .top .brand .lg-tile{display:none}:root:root .top .brand .lg-lab{height:48px;margin:-4px -2px -2px -3px}}
+@media (max-width:379px){:root:root .top .brand .lg-lab{height:42px}}
+
+/* ---- apertura: tutta animata. Tempi in variabili: la versione corta (chi torna) li accorcia ---- */
+:root:root .intro{--d-card:.62s;--d-let:.86s;--d-ipin:1.3s;--d-wob:1.52s;--d-hi:1.5s;--d-mb:1.62s;--d-wb:1.8s;--d-tag:2s;--d-lin:2.15s;--d-leaf:2.35s;--d-btn:2.85s;
+  background-image:var(--grain);background-size:auto;overflow-x:hidden;transform-origin:0 100%;transition:transform .5s cubic-bezier(.6,0,.85,.35),opacity .18s .34s}
+:root:root .intro.is-short{--d-card:.42s;--d-let:.58s;--d-ipin:.96s;--d-wob:1.14s;--d-mb:1.02s;--d-wb:1.14s;--d-tag:1.3s;--d-lin:1.38s}
+:root:root .intro.is-short{place-items:center}
+:root:root .intro.is-short .intro-in{margin-top:-6vh}
+:root:root .intro.is-out{opacity:0;transform:translateY(-104%) rotate(-4deg)}
+/* la carta del muro scorre piano dietro a tutto */
+:root:root .intro::before{content:"";display:block;position:fixed;inset:-300px;background:var(--muro) 0 0/300px 300px;pointer-events:none;animation:muro-va 50s linear infinite}
+@keyframes muro-va{to{transform:translate(300px,-300px)}}
+:root:root .intro-in{gap:14px}
+:root:root .intro-logo{position:relative}
+:root:root .brand-big{gap:6px}
+:root:root .intro-logo .brand-big .lg-tile{width:min(128px,31vw);height:auto;filter:none;overflow:visible;transform-origin:50% 28%;animation:in-slap .52s .06s var(--ease-snap) both,in-sway 6s 3.4s ease-in-out infinite}
+:root:root .brand-big .lg-om{animation:in-fade .12s .44s both}
+:root:root .brand-big .lg-sheet{transform-box:fill-box;transform-origin:50% 0;animation:in-pop .34s .36s var(--ease-snap) both}
+:root:root .brand-big .lg-pin{transform-box:fill-box;transform-origin:center;animation:pin-drop .46s .52s cubic-bezier(.3,1.5,.5,1) both}
+:root:root .intro-logo .brand-big .lg-lab{display:block;height:min(92px,22.5vw);width:auto;overflow:visible;filter:none;transform-origin:78% 14%;animation:in-wob .6s var(--d-wob) ease-out both}
+:root:root .brand-big .lb-card{transform-box:fill-box;transform-origin:50% 50%;animation:in-slap .44s var(--d-card) var(--ease-snap) both}
+:root:root .brand-big .lb-l{transform-box:fill-box;transform-origin:50% 100%;animation:in-jump .44s calc(var(--d-let) + var(--i)*70ms) cubic-bezier(.3,1.7,.5,1) both}
+:root:root .brand-big .lb-pin{transform-box:fill-box;transform-origin:center;animation:pin-drop .42s var(--d-ipin) cubic-bezier(.3,1.5,.5,1) both}
+@keyframes in-slap{0%{transform:scale(1.9) rotate(-16deg);opacity:0}55%{opacity:1}76%{transform:scale(.93) rotate(2deg)}100%{transform:none;opacity:1}}
+@keyframes in-pop{from{transform:scale(0)}to{transform:none}}
+@keyframes in-fade{from{opacity:0}to{opacity:1}}
+@keyframes in-jump{0%{transform:translateY(130%) scaleY(.55);opacity:0}45%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes in-wob{0%{rotate:0deg}28%{rotate:3deg}62%{rotate:-1.4deg}100%{rotate:0deg}}
+@keyframes in-sway{0%,100%{rotate:0deg}30%{rotate:-1.6deg}70%{rotate:1.4deg}}
+/* «mandi!»: un adesivo sull'angolo della tessera */
+:root:root .intro-hi{position:absolute;left:50%;top:-6px;margin:0 0 0 calc(-1*min(128px,31vw)/2 - 62px);transform:rotate(-11deg);font-size:clamp(22px,5.4vw,28px);padding:2px 11px 5px;z-index:2;animation:in-stick .42s var(--d-hi) cubic-bezier(.3,1.6,.5,1) both}
+@keyframes in-stick{0%{scale:0;opacity:0}60%{opacity:1}100%{scale:1;opacity:1}}
+/* made by Weaponized Boredom: sotto il marchio, più piccolo */
+:root:root .madeby{display:flex;align-items:center;justify-content:center;gap:9px;margin:3px 0 0;color:var(--ink)}
+:root:root .mb-t{font-family:var(--font-hand);font-weight:700;font-size:20px;line-height:1;rotate:-4deg;margin-top:-3px;animation:intro-up .34s var(--d-mb) var(--ease-out) both}
+:root:root .wb{display:block;height:15px;width:auto;overflow:visible;flex:none;animation:wb-wipe .6s var(--d-wb) cubic-bezier(.3,.7,.3,1) both}
+:root:root .wb-l{fill:var(--ink)}
+:root:root .wb-eye,:root:root .wb-bar{fill:var(--wall)}
+:root:root .wb-eye{transform-box:fill-box;transform-origin:50% 0;animation:wb-blink 4.4s calc(var(--d-wb) + .75s) infinite}
+:root:root .wb-bar{transform-box:fill-box;transform-origin:0 50%;animation:wb-bar .32s calc(var(--d-wb) + .45s) cubic-bezier(.3,1.4,.5,1) both}
+@keyframes wb-wipe{from{clip-path:inset(-20% 100% -40% -2%)}to{clip-path:inset(-20% -2% -40% -2%)}}
+@keyframes wb-blink{0%,9%,100%{transform:none}2%,6.5%{transform:scaleY(.1)}4%{transform:none}}
+@keyframes wb-bar{from{transform:scaleX(0)}to{transform:none}}
+@media (min-width:900px){:root:root .wb{height:18px}:root:root .mb-t{font-size:23px}}
+/* il motto: una passata di evidenziatore */
+:root:root .intro-tag{display:inline-block;padding:0 10px 2px;background:linear-gradient(transparent 54%,var(--acid) 54%,var(--acid) 93%,transparent 93%) no-repeat 0 0/100% 100%;animation:intro-up .34s var(--d-tag) var(--ease-out) both,in-hl .42s calc(var(--d-tag) + .22s) cubic-bezier(.3,.7,.3,1) both}
+@keyframes in-hl{from{background-size:0% 100%}to{background-size:100% 100%}}
+/* la linea del Friuli si disegna da sinistra */
+:root:root .intro .ill-linea{animation:in-wipe .95s var(--d-lin) cubic-bezier(.4,0,.2,1) both}
+@keyframes in-wipe{from{clip-path:inset(-10% 100% -10% 0)}to{clip-path:inset(-10% -2% -10% 0)}}
+/* i tre foglietti cadono uno alla volta, poi la puntina */
+:root:root .leaf{animation:in-leaf .5s both cubic-bezier(.3,1.35,.5,1)}
+:root:root .leaf:nth-child(1){animation-delay:var(--d-leaf)}
+:root:root .leaf:nth-child(2){animation-delay:calc(var(--d-leaf) + .13s)}
+:root:root .leaf:nth-child(3){animation-delay:calc(var(--d-leaf) + .26s)}
+@keyframes in-leaf{0%{opacity:0;translate:0 -38px;rotate:-7deg;scale:1.1}55%{opacity:1}100%{opacity:1;translate:0 0;rotate:0deg;scale:1}}
+:root:root .leaf .tape{animation:in-stick .3s both cubic-bezier(.3,1.8,.5,1)}
+:root:root .leaf:nth-child(1) .tape{animation-delay:calc(var(--d-leaf) + .38s)}
+:root:root .leaf:nth-child(2) .tape{animation-delay:calc(var(--d-leaf) + .51s)}
+:root:root .leaf:nth-child(3) .tape{animation-delay:calc(var(--d-leaf) + .64s)}
+:root:root .leaf i{animation:in-wig .7s both}
+:root:root .leaf:nth-child(1) i{animation-delay:calc(var(--d-leaf) + .5s)}
+:root:root .leaf:nth-child(2) i{animation-delay:calc(var(--d-leaf) + .63s)}
+:root:root .leaf:nth-child(3) i{animation-delay:calc(var(--d-leaf) + .76s)}
+@keyframes in-wig{0%,100%{rotate:0deg}25%{rotate:-14deg}55%{rotate:10deg}80%{rotate:-4deg}}
+/* il pulsante arriva per ultimo e ogni tanto chiama */
+:root:root .intro .sf-btn{animation:in-stick .46s var(--d-btn) cubic-bezier(.3,1.6,.5,1) both,in-nudge 3.2s calc(var(--d-btn) + 1.6s) ease-in-out infinite}
+/* sempre a portata di dito, anche se lo schermo è basso e l'apertura scorre */
+:root:root .intro .sf-btn{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));z-index:3}
+@keyframes in-nudge{0%,78%,100%{rotate:0deg;translate:0 0}83%{rotate:-2.5deg;translate:0 -4px}89%{rotate:2deg;translate:0 0}94%{rotate:-1deg}}
+@media (max-width:700px){
+  :root:root .intro{padding:18px 14px 16px}
+  :root:root .intro-in{gap:10px}
+  :root:root .intro .ill-linea{width:min(70%,250px);margin:2px auto -2px}
+  :root:root .intro-steps{gap:14px;margin-top:8px}
+  :root:root .leaf{padding:15px 13px 10px}
+  :root:root .intro .sf-btn{margin-top:4px;height:54px}
+}
+@media (prefers-reduced-motion:reduce){:root:root .intro,:root:root .intro *,:root:root .intro::before{animation:none!important;transition:none!important}}
+/* ============ fine v32 · più marchio ============ */
