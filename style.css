@@ -1487,3 +1487,66 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root.penna .row::before,:root.penna .where::before,:root.penna .mini .sf-card__tape,:root.penna .sf-sheet__grip,:root.penna .addmenu button::before{border-radius:46% 54% 57% 43% / 55% 45% 52% 48%}
 :root.penna .row:nth-of-type(2n)::before,:root.penna .mini:nth-child(2n) .sf-card__tape{border-radius:55% 45% 48% 52% / 46% 56% 44% 54%}
 /* ============ fine v30 · tutto a mano ============ */
+/* ============ v31 · PREFERITI ============ */
+/* il cuore: disegnato a penna due volte uguale, pieno sotto (rosa quando è acceso) e contorno sopra */
+.hrt{position:relative;display:inline-grid;width:1em;height:1em;flex:none;color:var(--ink);line-height:1}
+.hrt svg,.hrt svg.art{grid-area:1/1;width:100%;height:100%;display:block}
+.hrt svg:first-child{color:transparent}
+.hrt.is-on svg:first-child{color:var(--hot)}
+@keyframes fav-pop{0%{transform:scale(.3) rotate(-22deg)}55%{transform:scale(1.32) rotate(9deg)}78%{transform:scale(.93) rotate(-3deg)}100%{transform:none}}
+@keyframes fav-ring{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+@keyframes fav-sq{0%{transform:scale(1) rotate(0);opacity:1}100%{transform:scale(.1) rotate(80deg);opacity:0}}
+/* in scheda: accanto alla X, sempre nello stesso punto */
+.sheet-fav{position:absolute;top:5px;right:48px;width:46px;height:46px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--ink);font-size:29px;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent}
+.sheet-fav .hrt{transform:rotate(-6deg)}
+.sheet-fav:not(.is-on):hover .hrt svg:first-child{color:rgba(255,46,136,.28)}
+.sheet-fav:focus-visible{outline:3px solid var(--ink);outline-offset:-5px}
+.sheet-fav.is-new .hrt,.pn-fav.is-new .hrt{animation:fav-pop .55s cubic-bezier(.3,1.5,.5,1)}
+.sheet-fav.is-new::after{content:"";position:absolute;inset:7px;border-radius:50%;border:2.5px solid var(--hot);pointer-events:none;animation:fav-ring .6s ease-out forwards}
+.sf-sheet>.sf-card__row:first-of-type{padding-right:92px}
+/* sulla mappa: il foglietto diventa un cuore rosa col suo simbolo dentro, un po' più grande */
+:root .sf-pin.is-fav{background:none!important;box-shadow:none!important;outline:0!important;width:calc(var(--size-pin) + 10px);height:calc(var(--size-pin) + 10px)}
+:root .sf-pin.is-fav.is-selected{width:calc(var(--size-pin-selected) + 14px);height:calc(var(--size-pin-selected) + 14px)}
+:root .sf-pin.is-fav::before{display:none}
+.sf-pin.is-fav .pin-heart{position:absolute;inset:-5%;width:auto;height:auto;z-index:0;filter:drop-shadow(2px 3px 0 rgba(10,10,10,.3))}
+.sf-pin.is-fav>svg.art{position:relative;z-index:1;width:.98em;height:.98em;margin-top:-9%}
+.sf-pin.is-fav.is-new .pin-heart,.favp.is-new .hrt,.dot.is-fav.is-new .hrt{animation:fav-pop .55s cubic-bezier(.3,1.5,.5,1)}
+:root .sf-pin.is-fav.is-new::after{content:"";display:block;position:absolute;left:14%;top:14%;right:14%;bottom:14%;width:auto;height:auto;border:0;transform:none;background:var(--c);pointer-events:none;animation:fav-sq .32s ease-in forwards}
+/* un posto preferito: lo stesso cuore, più piccolo, col disegno del posto dentro */
+.favp{position:relative;display:grid;place-items:center;width:30px;height:30px;color:var(--ink);cursor:pointer;transform:rotate(-5deg)}
+.favp .hrt{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;filter:drop-shadow(1.5px 2px 0 rgba(10,10,10,.3))}
+.favp>svg.art{position:relative;width:15px;height:15px;stroke-width:2.7;margin-top:-4px}
+.favp.is-selected{width:46px;height:46px;transform:none}
+.favp.is-selected .hrt{width:56px;height:56px;margin:-28px 0 0 -28px}
+.favp.is-selected>svg.art{width:25px;height:25px;stroke-width:2.1;margin-top:-6px}
+/* una nota preferita: il puntino diventa un cuoricino e si vede anche da lontano */
+.dot.is-fav::before{display:none}
+.dot.is-fav .hrt{font-size:20px;filter:drop-shadow(1px 1.5px 0 rgba(10,10,10,.3))}
+.dot.is-fav.is-on .hrt{font-size:25px}
+/* sul foglietto della nota: in alto a destra, il testo gli gira attorno */
+.pn-fav{position:absolute;top:3px;right:3px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--ink);font-size:25px;cursor:pointer;z-index:3;-webkit-tap-highlight-color:transparent}
+.pn.is-demo .pn-fav{top:15px}
+.pn-fav:focus-visible{outline:3px solid var(--ink);outline-offset:-5px}
+.pn .pn-t::before{content:"";float:right;width:30px;height:24px}
+.pn.is-demo .pn-t::before{height:38px}
+/* in elenco: il cuoricino sull'angolo del quadratino o del timbro; nelle note dopo il testo */
+.hrt.on-sq{position:absolute;right:-11px;top:-11px;width:21px;height:21px;z-index:2;transform:rotate(9deg);filter:drop-shadow(1px 1.5px 0 rgba(10,10,10,.28))}
+.stamp.in-row .hrt.on-sq{right:-9px;top:-9px}
+.hrt.in-t{font-size:.72em;margin-left:7px;vertical-align:-.02em}
+/* Profilo */
+:root .group.is-favs{display:flex;align-items:center;gap:8px}
+.group.is-favs .hrt{font-size:23px;transform:rotate(-6deg)}
+.fav-foot{color:var(--text-muted);margin:8px 0 26px}
+.fav-empty{display:flex;align-items:center;gap:14px;margin:12px 0 26px;text-align:left}
+.fav-empty .hrt{font-size:40px;transform:rotate(-8deg)}
+.stats.has-4{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stats.has-4 div{padding:10px 6px 9px;text-align:center;min-width:0}
+.stats.has-4 span{display:block;letter-spacing:0;line-height:13px;overflow-wrap:anywhere}
+.stats.has-4 div:nth-child(1){background-color:var(--hot);transform:rotate(-2deg)}
+.stats.has-4 div:nth-child(2){background-color:var(--postit);transform:rotate(1.5deg)}
+.stats.has-4 div:nth-child(3){background-color:var(--acid);transform:rotate(-1deg)}
+.stats.has-4 div:nth-child(4){background-color:var(--cat-incontri);transform:rotate(1.2deg)}
+/* legenda */
+.lg-heart{display:grid;place-items:center;width:28px;flex:none;font-size:25px}
+@media (prefers-reduced-motion:reduce){.sheet-fav.is-new .hrt,.pn-fav.is-new .hrt,.sf-pin.is-fav.is-new .pin-heart,.favp.is-new .hrt,.dot.is-fav.is-new .hrt{animation:none}.sheet-fav.is-new::after,:root .sf-pin.is-fav.is-new::after{display:none}}
+/* ============ fine v31 · preferiti ============ */

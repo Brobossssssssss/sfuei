@@ -74,6 +74,7 @@ window.SF_ART = (() => {
     strega: ['M3 24h26 M8.5 24L15 5l3.5 4-1.5 3 6.5 12 M11 18.500h10 M15 18.500v2.500h2.500v-2.5'],
     corona: ['M5 24L3 10l7 6 6-10 6 10 7-6-2 14z M5 28h22', dot(16, 20, 1.3)],
     cuore: ['M16 27C7 20 4 16 4 11a6 6 0 0112-2 6 6 0 0112 2c0 5-3 9-12 16z'],
+    cuorepieno: ['', '<path d="M16 27C7 20 4 16 4 11a6 6 0 0112-2 6 6 0 0112 2c0 5-3 9-12 16z" fill="currentColor"/>'], // nostro: il cuore dei preferiti, pieno (di riserva se doodle.js non si carica)
     mascherone: ['M9 5h14l3 9-2 13H8L6 14z M10.5 13h4 M17.5 13h4 M16 14.500v4 M12 22h8'],
     /* ---- memoria ---- */
     lapide: ['M9 29V11a7 7 0 0114 0v18 M5 29h22 M13 13h6 M13 17h6 M13 21h4'],

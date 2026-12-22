@@ -21,6 +21,14 @@ let nick = store.get('nick', '');
 let myMarks = store.get('marks', []);   // note lasciate da me (solo senza bacheca condivisa)
 let mvotes = store.get('mvotes', {});    // id nota → 1 utile, -1 inutile
 let pvotes = store.get('pvotes', {});    // id posto → 1 vale la visita, -1 si può saltare (per ora solo su questo dispositivo)
+/* preferiti: un cuore su qualsiasi cosa (evento, posto, pin di una persona, nota). Restano su questo dispositivo.
+   Di ognuno si tiene la fine (e): un evento finito esce da solo, posti e note (e = 0) restano */
+let favs = (f => Array.isArray(f) ? f : [])(store.get('favs', [])).filter(f => f && typeof f.id === 'string' && !(f.e && f.e < Date.now()));
+let favNew = null;                       // appena messo: il cuore fa il suo saltello
+const isFav = (id, note) => favs.some(f => f.id === id && !f.n === !note);
+const setFav = (x, note) => { const on = !isFav(x.id, note), k = (note ? 'n:' : '') + x.id;
+  favs = favs.filter(f => !(f.id === x.id && !f.n === !note)); if (on) favs.push({ id: x.id, n: note ? 1 : 0, e: isFinite(x.e) ? x.e : 0, at: Date.now() });
+  store.set('favs', favs); favNew = on ? k : null; if (on) setTimeout(() => { if (favNew === k) favNew = null; }, 900); return on; };
 let mode = 'pin';
 let when = boot.when ?? 0;            // 'now' oppure 0..6 = giorni da oggi
 const ALLC = Object.keys(CATS).concat('note');
@@ -95,6 +103,7 @@ const KFAM = { citta: 'storia', castelli: 'storia', sacro: 'storia', musei: 'sto
 const DD = window.SF_DOODLE || null;
 const ill = (k, cls = '') => { const v = DD && DD['ill:' + k]; return v ? `<svg class="ill ${cls}" viewBox="0 0 ${v[0]} ${v[1]}" aria-hidden="true"><path d="${v[2]}" fill="currentColor" fill-rule="evenodd"/></svg>` : ''; };
 const artOf = e => ART[e.art] || ART.panorama;
+const heart = (on, cls = '') => `<span class="hrt ${on ? 'is-on' : ''} ${cls}" aria-hidden="true">${ART.cuorepieno || ''}${ART.cuore || ''}</span>`;
 const symKey = e => isSagra(e) ? 'spiedo' : (!e.user && GSYM[(e.tag || '').toLowerCase()]) || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || CSYM[e.k || e.c] || 'nota';
 const sym = e => e.c === 'poi' && !e.user ? artOf(e) : ART[symKey(e)] || ART.nota;
 const csym = k => ART[CSYM[k]] || ART.nota;
@@ -390,14 +399,16 @@ let markers = [];
 const tier = e => { const n = count(e); return n >= 100 ? 3 : n >= 50 ? 2 : n >= 25 ? 1 : 0; };
 const SIZE = [[36, 20], [42, 23], [50, 28], [58, 32]], DOTS_Z = 9.4;
 function pinHtml(e) {
+  const fv = isFav(e.id), fnew = fv && favNew === e.id ? 'is-new' : '';
+  if (fv && isPlace(e)) return `<span class="favp ${selected === e.id ? 'is-selected' : ''} ${e.r === 1 ? 'is-top' : ''} ${fnew}">${selected === e.id ? `<span class="sf-pin__title">${esc(e.t)}</span>` : ''}${heart(true)}${artOf(e)}</span>`;
   if (e.c === 'poi' && !e.user) return stamp(e, `poi-art ${selected === e.id ? 'is-selected' : ''} ${e.r === 1 ? 'is-top' : ''}`, (selected === e.id ? `<span class="sf-pin__title">${esc(e.t)}</span>` : '') + (pvotes[e.id] > 0 ? '<i class="liked" aria-hidden="true"></i>' : ''));
   const sel = selected === e.id, live = isLive(e), exp = live && left(e) <= 30, t = tier(e), [w, f] = SIZE[t];
-  const cls = ['sf-pin', 'c-' + e.c, sel ? 'is-selected' : '', e.user ? 'is-user' : '', exp ? 'is-expiring' : '', 't' + t, e.ph ? 'has-ph' : ''].join(' ');
+  const cls = ['sf-pin', 'c-' + e.c, sel ? 'is-selected' : '', e.user ? 'is-user' : '', exp ? 'is-expiring' : '', 't' + t, e.ph && !fv ? 'has-ph' : '', fv ? 'is-fav' : '', fnew].join(' ');
   const state = exp ? `<span class="sf-pin__state sf-tag">-${left(e)}'</span>`
     : live ? `<span class="sf-pin__ring"></span><span class="sf-pin__state sf-tag"><span class="sf-dot" aria-hidden="true"></span>Live</span>` : '';
   const kind = e.user && e.k ? `<span class="pin-k c-${e.k}" aria-hidden="true"></span>` : '';
   const crowd = t >= 2 ? `<span class="pin-n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : '';
-  return `<div class="${cls}" style="--size-pin:${w}px;--size-pin-selected:${Math.max(48, w + 6)}px;font-size:${f}px">${sel ? `<span class="sf-pin__title">${esc(e.t)}</span>` : ''}${state}${kind}${e.ph ? `<img class="pin-ph" src="${esc(e.ph)}" alt="">` : sym(e)}${crowd}${e.demo ? ES('is-pin') : ''}${hash(e) && !sel ? `<span class="pin-h">${esc(hash(e))}</span>` : ''}</div>`;
+  return `<div class="${cls}" style="--size-pin:${w}px;--size-pin-selected:${Math.max(48, w + 6)}px;font-size:${f}px">${sel ? `<span class="sf-pin__title">${esc(e.t)}</span>` : ''}${fv ? heart(true, 'pin-heart') : ''}${state}${kind}${e.ph && !fv ? `<img class="pin-ph" src="${esc(e.ph)}" alt="">` : sym(e)}${crowd}${e.demo ? ES('is-pin') : ''}${hash(e) && !sel ? `<span class="pin-h">${esc(hash(e))}</span>` : ''}</div>`;
 }
 const isPlace = e => e.c === 'poi' && !e.user;
 /* voti ai posti nella versione condivisa: quanti dicono che vale la visita */
@@ -432,12 +443,12 @@ function drawPins(list) {
   markers.forEach(m => m.remove()); markers = [];
   const groups = [], z = map.getZoom(), allPlaces = only === 'poi' || !!q.trim();
   /* i luoghi fissi non devono affollare: da lontano solo i luoghi simbolo, gli altri compaiono avvicinandosi */
-  if (map.getLayer('poi-dots')) map.setFilter('poi-dots', ['in', ['get', 'id'], ['literal', allPlaces ? [] : list.filter(e => isPlace(e) && e.r !== 1 && e.id !== selected).map(e => e.id)]]);
-  list = list.filter(e => !isPlace(e) || e.id === selected || allPlaces || (e.r === 1 ? z >= 6.8 : z >= DOTS_Z));
-  list.slice().sort((a, b) => (b.id === selected) - (a.id === selected) || (a.r || 0) - (b.r || 0) || count(b) - count(a)).forEach(e => {
-    const p = map.project(e.ll);
-    const g = e.id === selected ? null : groups.find(g => !g.solo && g.place === isPlace(e) && Math.hypot(g.p.x - p.x, g.p.y - p.y) < (g.place ? (z < 8 ? 20 : 26) : 30 + SIZE[tier(g.items[0])][0] / 4));
-    g ? g.items.push(e) : groups.push({ p, items: [e], solo: e.id === selected, place: isPlace(e) });
+  if (map.getLayer('poi-dots')) map.setFilter('poi-dots', ['in', ['get', 'id'], ['literal', allPlaces ? [] : list.filter(e => isPlace(e) && e.r !== 1 && e.id !== selected && !isFav(e.id)).map(e => e.id)]]);
+  list = list.filter(e => !isPlace(e) || e.id === selected || allPlaces || isFav(e.id) || (e.r === 1 ? z >= 6.8 : z >= DOTS_Z));
+  list.slice().sort((a, b) => (b.id === selected) - (a.id === selected) || isFav(b.id) - isFav(a.id) || (a.r || 0) - (b.r || 0) || count(b) - count(a)).forEach(e => {
+    const p = map.project(e.ll), solo = e.id === selected || isFav(e.id);
+    const g = solo ? null : groups.find(g => !g.solo && g.place === isPlace(e) && Math.hypot(g.p.x - p.x, g.p.y - p.y) < (g.place ? (z < 8 ? 20 : 26) : 30 + SIZE[tier(g.items[0])][0] / 4));
+    g ? g.items.push(e) : groups.push({ p, items: [e], solo, place: isPlace(e) });
   });
   groups.forEach(g => {
     const e = g.items[0], el = document.createElement('div');
@@ -451,13 +462,13 @@ function drawPins(list) {
         const b = new maplibregl.LngLatBounds(); g.items.forEach(x => b.extend(x.ll));
         map.getZoom() > 13.5 ? open(e.id) : map.fitBounds(b, { padding: 120, maxZoom: 14, animate: !calm.matches }); };
     } else {
-      el.setAttribute('aria-label', e.t);
+      el.setAttribute('aria-label', (isFav(e.id) ? 'Tra i tuoi preferiti: ' : '') + e.t);
       el.innerHTML = pinHtml(e);
       el.onclick = ev => { ev.stopPropagation(); open(e.id); };
     }
     el.onkeydown = ev => { if (ev.key === 'Enter') el.click(); };
     const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] }).setLngLat(g.items.length > 1 ? g.items[0].ll : e.ll).addTo(map);
-    el.style.zIndex = e.id === selected ? 9 : g.place ? 0 : (g.items.length > 1 ? 1 : 2 + tier(e)) + (isLive(e) ? 1 : 0);
+    el.style.zIndex = e.id === selected ? 9 : isFav(e.id) ? 8 : g.place ? 0 : (g.items.length > 1 ? 1 : 2 + tier(e)) + (isLive(e) ? 1 : 0);
     markers.push(m);
   });
 }
@@ -520,8 +531,9 @@ function open(id, move = true) {
   const same = selected === id; if (!same) full = false;
   selected = id;
   render();
-  const live = isLive(e), on = going.includes(id), ok = still.includes(id), ns = notes(id);
+  const live = isLive(e), on = going.includes(id), ok = still.includes(id), ns = notes(id), fv = isFav(id);
   sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
+    <button class="sheet-fav ${fv ? 'is-on' : ''} ${fv && favNew === id ? 'is-new' : ''}" id="fav" aria-pressed="${fv}" aria-label="${fv ? 'Togli dai preferiti' : 'Metti nei preferiti'}">${heart(fv)}</button>
     <div class="sf-card__row"><span class="sf-cat c-${e.c}">${csym(e.c)}${CATS[e.c].n}</span>${hash(e) ? `<button class="genre hash" id="hb">${esc(hash(e))}</button>` : e.tag ? `<span class="genre">${esc(e.tag)}</span>` : ''}
     ${live ? (left(e) <= 30 ? `<span class="sf-tag">Finisce tra ${left(e)}'</span>` : `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>Live</span>`) : ''}</div>
     ${isPlace(e) ? stamp(e, 'in-sheet') : ''}${e.demo ? ES('is-big') : ''}<h2 class="sf-display-l" style="margin-top:12px">${esc(e.t)}</h2>${e.fur ? `<p class="fur">par furlan: ${esc(e.fur)}</p>` : ''}
@@ -554,6 +566,7 @@ function open(id, move = true) {
     </div>
     <div class="actbar">${isFinite(e.e) ? `<button class="sf-going ${on ? 'is-on' : ''}" id="go"><i class="ti ti-walk" aria-hidden="true"></i>${on ? 'Ci vai' : 'Ci vado'}${count(e) ? ` <b>${count(e)}</b>${es(e)}` : ''}</button>` : isPlace(e) && e.pk !== 'memoria' ? `<button class="sf-going ${pvotes[id] > 0 ? 'is-on' : ''}" id="pvq" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button>` : ''}<a class="sf-btn sf-btn--primary" href="${gmaps(e)}" target="_blank" rel="noopener"><i class="ti ti-route" aria-hidden="true"></i>Portami lì</a></div>`, same);
   $('x').onclick = close;
+  $('fav').onclick = () => { const now = setFav(e); open(id, false); toast(now ? 'Nei preferiti. Li ritrovi tutti nel Profilo.' : 'Tolto dai preferiti.'); };
   document.querySelectorAll('.sf-sheet [data-near]').forEach(b => { b.onclick = () => { const t = byId(b.dataset.near); if (!t) return; showDay(t); open(t.id); }; });
   const votePl = v => { const cur = pvotes[id] || 0, nv = cur === v ? 0 : v;
     if (cloud && cloud.votePlace) { const o = (R.pv[id] ||= { up: 0, dn: 0 }); if (cur > 0) o.up--; if (cur < 0) o.dn--; if (nv > 0) o.up++; if (nv < 0) o.dn++;
@@ -626,7 +639,8 @@ function openLegend() {
     <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-kids">${ART.palloncino}</span><span><b>Palloncino</b><small>adatto ai più piccoli, secondo la fonte dell’evento. Il cartellino «Per i più piccoli» in alto mostra solo quelli. Dove la fonte la scrive c’è anche l’età: «3-8 anni», «dai 6 anni»</small></span></span></div>
     <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-sagre">${ART.spiedo}</span><span><b>Spiedo</b><small>una sagra. Quando ce n’è almeno una in programma, in alto compare il cartellino «Sagre»</small></span></span></div>
     <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-utenti is-user">${ART.puntina}</span><span><b>Foglietto rosa</b><small>l’ha attaccato una persona, e si stacca da solo quando finisce</small></span></span>
-      <span class="lg-i"><span class="dot l2" aria-hidden="true"></span><span><b>Puntino giallo</b><small>una nota lasciata da qualcuno: resta finché la gente la trova utile</small></span></span></div>
+      <span class="lg-i"><span class="dot l2" aria-hidden="true"></span><span><b>Puntino giallo</b><small>una nota lasciata da qualcuno: resta finché la gente la trova utile</small></span></span>
+      <span class="lg-i"><span class="lg-heart">${heart(true)}</span><span><b>Cuore rosa</b><small>un tuo preferito: tocca il cuore in una scheda o su una nota. Li ritrovi nel Profilo</small></span></span></div>
     <h3>C’è sempre</h3>
     <p class="sf-small">I <b>timbri</b> sono i posti: non scadono. Dentro ogni scheda trovi la storia, le fonti e il voto.</p>
     <div class="lg-g lg-col">${Object.keys(FA).map(fam).join('')}
@@ -640,8 +654,8 @@ $('leg').onclick = ev => { ev.stopPropagation(); openLegend(); };
 /* ---------- colonna / lista ---------- */
 function row(e) {
   return `<button class="row c-${e.c} ${e.id === selected ? 'is-sel' : ''}" data-id="${esc(e.id)}">
-    ${isPlace(e) ? stamp(e, 'in-row') : `<span class="sq ${e.user ? 'is-user' : ''} ${e.ph ? 'has-ph' : ''}">${e.user && e.k ? `<span class="pin-k c-${e.k}"></span>` : ''}${e.ph ? `<img src="${esc(e.ph)}" alt="">` : sym(e)}</span>`}
-    <span><h3>${esc(e.t)}${e.demo ? ES('is-card') : ''}</h3><div class="sf-meta">${isPlace(e) ? (likeT(e) ? '<b class="liked-t">' + esc(likeT(e)) + '</b> · ' : '') + esc([e.wn || (e.st ? (e.pk === 'leggende' ? 'Con una leggenda' : 'Con una storia') : ''), e.tag].filter(Boolean).join(' · ')) : esc(isFinite(e.e) ? span(e) : 'Sempre') + (hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : '')}</div><div class="sf-meta addr"><i class="ti ti-map-pin" aria-hidden="true"></i><span>${esc(e.a || e.p)}${e.ll ? ` <em class="km">· ${kmShort(e.ll)}</em>` : ''}</span></div></span>
+    ${isPlace(e) ? stamp(e, 'in-row', isFav(e.id) ? heart(true, 'on-sq') : '') : `<span class="sq ${e.user ? 'is-user' : ''} ${e.ph ? 'has-ph' : ''}">${e.user && e.k ? `<span class="pin-k c-${e.k}"></span>` : ''}${e.ph ? `<img src="${esc(e.ph)}" alt="">` : sym(e)}${isFav(e.id) ? heart(true, 'on-sq') : ''}</span>`}
+    <span><h3>${esc(e.t)}${isFav(e.id) ? '<span class="sf-sr"> (tra i tuoi preferiti)</span>' : ''}${e.demo ? ES('is-card') : ''}</h3><div class="sf-meta">${isPlace(e) ? (likeT(e) ? '<b class="liked-t">' + esc(likeT(e)) + '</b> · ' : '') + esc([e.wn || (e.st ? (e.pk === 'leggende' ? 'Con una leggenda' : 'Con una storia') : ''), e.tag].filter(Boolean).join(' · ')) : esc(isFinite(e.e) ? span(e) : 'Sempre') + (hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : '')}</div><div class="sf-meta addr"><i class="ti ti-map-pin" aria-hidden="true"></i><span>${esc(e.a || e.p)}${e.ll ? ` <em class="km">· ${kmShort(e.ll)}</em>` : ''}</span></div></span>
     <span class="r">${price(e)}${sagraTag(e)}${kid(e)}${isLive(e) ? `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>${left(e) <= 30 ? '-' + left(e) + "'" : 'Live'}</span>` : ''}${isFinite(e.e) && count(e) ? `<span class="n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : ''}</span></button>`;
 }
 let toolsX = 0;
@@ -702,17 +716,22 @@ function drawPanel() {
     p.innerHTML = `<h2 class="sf-title">Ci vado</h2><p class="sf-small lead">Gli eventi dove hai detto che vai.</p>
       ${list.length ? list.map(row).join('') : `<div class="empty sf-body">Ancora niente. Apri un evento e premi «Ci vado».</div>`}`;
   } else {
-    const pins = (cloud ? R.pins.filter(e => e.mine) : mine).filter(e => e.e > Date.now()), wrote = Object.values(myNotes).reduce((n, a) => n + a.length, 0);
+    const pins = (cloud ? R.pins.filter(e => e.mine) : mine).filter(e => e.e > Date.now()), wrote = Object.values(myNotes).reduce((n, a) => n + a.length, 0), F = favList();
+    const fsub = (t, a, f) => a.length ? (F.kinds > 1 ? `<div class="group is-sub">${t} · ${a.length}</div>` : '') + a.map(f).join('') : '';
     p.innerHTML = `${ill('mandi', 'ill-me')}<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi, e il posto da cui parti.</p>
       <form class="nick" id="nickF"><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nick" maxlength="20" placeholder="Es. marta.ud" value="${esc(nick)}"></label><button class="sf-btn sf-btn--primary">Salva</button></form>
-      <div class="stats"><div><b>${pins.length}</b><span>pin attaccati</span></div><div><b>${going.length}</b><span>ci vado</span></div><div><b>${wrote}</b><span>messaggi</span></div></div>
+      <div class="stats has-4"><div><b>${F.n}</b><span>preferiti</span></div><div><b>${pins.length}</b><span>pin attaccati</span></div><div><b>${going.length}</b><span>ci vado</span></div><div><b>${wrote}</b><span>messaggi</span></div></div>
+      <div class="group is-favs">${heart(true)}Preferiti · ${F.n}</div>
+      ${F.n ? fsub('Eventi', F.ev, row) + fsub('Posti', F.pl, row) + fsub('Note', F.nt, mrow) + '<p class="sf-small fav-foot">Tocca una voce e ti porto lì sulla mappa. Gli eventi escono da soli quando finiscono.</p>'
+        : `<div class="empty sf-body fav-empty">${heart(false)}Ancora nessun preferito. Apri un evento, un posto o una nota e tocca il cuore.</div>`}
       <div class="group">I tuoi pin · ${pins.length}</div>
       ${pins.length ? pins.map(row).join('') : `<div class="empty sf-body" style="margin-top:12px">Non hai ancora attaccato niente. Premi «Attacca» sulla mappa.</div>`}
       <p class="sf-small" style="color:var(--text-muted);margin-top:24px">${cloud ? 'Pin, messaggi, voti e soprannome li vede chi usa la mappa. Il posto da cui parti resta solo su questo dispositivo.' : 'In questo prototipo pin, messaggi e profilo restano solo su questo dispositivo.'}</p>`;
     $('nickF').onsubmit = ev => { ev.preventDefault(); nick = $('nick').value.trim().replace(/^@/, '').slice(0, 24); store.set('nick', nick); toast(nick ? 'Mandi @' + nick + '!' : 'Soprannome tolto.'); if (cloud && nick) cloud.nick(nick).then(sync, fail); };
+    p.querySelectorAll('[data-mark]').forEach(b => { b.onclick = () => { if (q.trim()) { q = ''; $('q').value = ''; } if (only && only !== 'note') setOnly(null); if (!wide.matches) setView('map'); openMark(b.dataset.mark); }; });
   }
 }
-$('panel').onclick = ev => { const b = ev.target.closest('[data-poi]'); if (b) { if (!wide.matches) setView('map'); return open(b.dataset.poi); } const r = ev.target.closest('.row'); if (r) open(r.dataset.id); };
+$('panel').onclick = ev => { const b = ev.target.closest('[data-poi]'); if (b) { if (!wide.matches) setView('map'); return open(b.dataset.poi); } const r = ev.target.closest('.row'); if (r) { const t = byId(r.dataset.id); if (t && (view === 'me' || view === 'saved')) reveal(t); open(r.dataset.id); } };
 
 function drawRail() {
   const fin = visible().filter(e => isFinite(e.e)), list = fin.filter(e => !e.demo).concat(fin.filter(e => e.demo)).slice(0, 12);
@@ -747,23 +766,36 @@ function drawMarks() {
   markEls.forEach(m => m.remove()); markEls = [];
   if (!cats.has('note')) { closeMark(); return; }
   const z = map.getZoom(), needle = q.trim().toLowerCase();
-  allMarks().filter(m => mscore(m) > GONE && (m.id === popId || ((z >= 8.6 || mlevel(m) >= 2) && (z >= 7.4 || mlevel(m) >= 3))) && (!needle || (F => F.toks.every(k => nrm(m.t + ' ' + m.u).includes(k)))(find(needle))))
+  allMarks().filter(m => mscore(m) > GONE && (m.id === popId || isFav(m.id, 1) || ((z >= 8.6 || mlevel(m) >= 2) && (z >= 7.4 || mlevel(m) >= 3))) && (!needle || (F => F.toks.every(k => nrm(m.t + ' ' + m.u).includes(k)))(find(needle))))
     .sort((a, b) => mscore(a) - mscore(b)).forEach(m => {
       const el = document.createElement('button');
-      el.className = 'dot l' + mlevel(m) + (m.id === popId ? ' is-on' : '') + (m.demo ? ' is-demo' : ''); el.setAttribute('aria-label', (m.demo ? 'Nota di esempio: ' : 'Nota: ') + m.t);
+      const fv = isFav(m.id, 1);
+      el.className = 'dot l' + mlevel(m) + (m.id === popId ? ' is-on' : '') + (m.demo ? ' is-demo' : '') + (fv ? ' is-fav' : '') + (fv && favNew === 'n:' + m.id ? ' is-new' : ''); el.setAttribute('aria-label', (fv ? 'Tra i tuoi preferiti. ' : '') + (m.demo ? 'Nota di esempio: ' : 'Nota: ') + m.t);
+      if (fv) el.innerHTML = heart(true);
       el.onclick = ev => { ev.stopPropagation(); openMark(m.id); };
       markEls.push(new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(m.ll).addTo(map));
     });
 }
+/* i preferiti che esistono ancora, per tipo. Quelli di un evento finito si tolgono qui */
+function favList() {
+  const now = Date.now(), keep = favs.filter(f => !(f.e && f.e < now)); if (keep.length !== favs.length) { favs = keep; store.set('favs', favs); }
+  const ev = [], pl = [], nt = [];
+  favs.forEach(f => { if (f.n) { const m = allMarks().find(x => x.id === f.id && mscore(x) > GONE); if (m) nt.push(m); } else { const e = byId(f.id); if (e) (isFinite(e.e) ? ev : pl).push(e); } });
+  ev.sort((a, b) => a.s - b.s);
+  return { ev, pl, nt, n: ev.length + pl.length + nt.length, kinds: !!ev.length + !!pl.length + !!nt.length };
+}
+/* far comparire sulla mappa quello che si apre da Profilo o da «Ci vado»: via la ricerca e il filtro che lo nascondono, e si va al suo giorno */
+const reveal = e => { if (q.trim()) { q = ''; $('q').value = ''; } if (only && !(SPEC[only] ? SPEC[only].is(e) : cats.has(e.c))) setOnly(null); showDay(e); };
+const mrow = m => `<button class="mrow l${mlevel(m)}" data-mark="${esc(m.id)}"><span class="dot l${mlevel(m)}" aria-hidden="true"></span><span class="mrow-t">${esc(m.t)}${isFav(m.id, 1) ? heart(true, 'in-t') : ''}${m.demo ? ' ' + ES('is-mini') : ''}</span><span class="mrow-n"><i class="ti ti-thumb-up" aria-hidden="true"></i>${ups(m)}</span></button>`;
 function marksBlock() {
   const list = allMarks().filter(m => mscore(m) > GONE).sort((a, b) => mscore(b) - mscore(a));
-  return `<div class="group">Note sulla mappa · ${list.length}</div>` + (list.length ? list.map(m => `<button class="mrow l${mlevel(m)}" data-mark="${esc(m.id)}"><span class="dot l${mlevel(m)}" aria-hidden="true"></span><span class="mrow-t">${esc(m.t)}${m.demo ? ' ' + ES('is-mini') : ''}</span><span class="mrow-n"><i class="ti ti-thumb-up" aria-hidden="true"></i>${ups(m)}</span></button>`).join('')
+  return `<div class="group">Note sulla mappa · ${list.length}</div>` + (list.length ? list.map(mrow).join('')
     : '<div class="empty sf-body">Ancora nessuna nota. Premi «Attacca» sulla mappa e scegli Nota.</div>');
 }
 function closeMark() { popId = null; if (pop) { const p = pop; pop = null; p.remove(); } }
 function markHtml(m) {
-  const v = myVote(m), own = cloud ? m.mine : myMarks.some(x => x.id === m.id);
-  return `<div class="pn l${mlevel(m)}"><span class="pn-pin" aria-hidden="true"></span>${m.demo ? ES('is-card') : ''}<p class="pn-t">${esc(m.t)}</p>
+  const v = myVote(m), own = cloud ? m.mine : myMarks.some(x => x.id === m.id), fv = isFav(m.id, 1);
+  return `<div class="pn l${mlevel(m)} ${m.demo ? 'is-demo' : ''}"><span class="pn-pin" aria-hidden="true"></span><button data-fav="1" class="pn-fav ${fv ? 'is-on' : ''} ${fv && favNew === 'n:' + m.id ? 'is-new' : ''}" aria-pressed="${fv}" aria-label="${fv ? 'Togli dai preferiti' : 'Metti nei preferiti'}">${heart(fv)}</button>${m.demo ? ES('is-card') : ''}<p class="pn-t">${esc(m.t)}</p>
     <div class="pn-by">@${esc(own ? me() : m.u)} · ${ago(m.at)}${m.demo ? ' · nota inventata' : ''}</div>
     <div class="pn-v">${own ? '' : `<button data-v="1" class="${v > 0 ? 'is-on' : ''}" aria-pressed="${v > 0}"><i class="ti ti-thumb-up" aria-hidden="true"></i>Utile <b>${ups(m)}</b></button>
       <button data-v="-1" class="${v < 0 ? 'is-on' : ''}" aria-pressed="${v < 0}"><i class="ti ti-thumb-down" aria-hidden="true"></i>Inutile <b>${dns(m)}</b></button>`}
@@ -778,6 +810,7 @@ function openMark(id) {
   const paint = () => { const cur = allMarks().find(x => x.id === id); if (!cur || mscore(cur) <= GONE) { closeMark(); drawMarks(); toast('Nota staccata: troppi “inutile”.'); return; } box.innerHTML = markHtml(cur); };
   box.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const cur = allMarks().find(x => x.id === id); if (!cur) return;
     if (b.dataset.del) { if (cloud) { R.marks = R.marks.filter(x => x.id !== id); cloud.delMark(id).then(sync, fail); } else { myMarks = myMarks.filter(x => x.id !== id); store.set('marks', myMarks); } closeMark(); drawMarks(); toast('Nota staccata.'); return; }
+    if (b.dataset.fav) { const now = setFav(cur, 1); paint(); drawMarks(); toast(now ? 'Nei preferiti. Li ritrovi tutti nel Profilo.' : 'Tolto dai preferiti.'); return; }
     if (needNick()) return;
     const want = +b.dataset.v, v = myVote(cur) === want ? 0 : want;
     if (cloud) { const old = cur.my || 0; if (old > 0) cur.up--; if (old < 0) cur.dn--; if (v > 0) cur.up++; if (v < 0) cur.dn++; cur.my = v; cloud.voteMark(id, v).then(sync, fail); }
