@@ -23,13 +23,14 @@ window.SFCloud = (() => {
   const enc = encodeURIComponent;
   return {
     uid: () => ses?.uid || null,
+    /* profiles!…_author_fkey: pins e marks sono legati a profiles anche tramite stills e mark_votes, va detto quale legame si vuole (l'autore). */
     async pull() {
       const [pins, goings, notes, stills, ...rest_] = await Promise.all([
-        read('pins?select=*,profiles(nick)&ends_at=gt.' + enc(new Date().toISOString())),
+        read('pins?select=*,profiles!pins_author_fkey(nick)&ends_at=gt.' + enc(new Date().toISOString())),
         read('goings?select=target,who'),
         read('notes?select=target,body,profiles(nick)&order=created_at.asc'),
         read('stills?select=pin,who,yes'),
-        read('marks?select=*,profiles(nick)'),
+        read('marks?select=*,profiles!marks_author_fkey(nick)'),
         read('mark_votes?select=mark,who,v')]);
       return { pins, goings, notes, stills, marks: rest_[0], mark_votes: rest_[1] };
     },
