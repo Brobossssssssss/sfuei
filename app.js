@@ -253,7 +253,7 @@ function drawDays() {
       return `<button data-w="${o}" class="${on(o) ? 'is-on' : ''}" aria-label="${o === 1 ? 'Domani, ' : ''}${n} ${d.getDate()}"><span>${n}</span><b>${d.getDate()}</b></button>`; }).join('') +
     (d => { d.setDate(d.getDate() + 7); return `<button class="later ${on('later') ? 'is-on' : ''}" data-w="later" aria-label="Più avanti: dal ${d.getDate()} ${MESI[d.getMonth()]} in poi"><span>poi</span><b>→</b></button>`; })(new Date(d0));
 }
-$('days').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; if (SPEC[only]) kidsAll = false; when = b.dataset.w === 'now' || b.dataset.w === 'later' ? b.dataset.w : +b.dataset.w; drawDays(); render();
+$('days').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; if (SPEC[only]) kidsAll = false; when = b.dataset.w === 'now' || b.dataset.w === 'later' ? b.dataset.w : +b.dataset.w; drawDays(); render(); listTop();
   if (!only && !q.trim() && view === 'map' && !visible().some(e => isFinite(e.e) && !e.demo)) { const nx = nextDay(); if (nx) toast(`${when === 'now' ? 'Adesso niente in corso' : when === 'later' ? 'Più avanti ancora niente' : 'Per questo giorno ancora niente'}. ${nx.o === 'later' ? 'Guarda più avanti.' : 'Il primo è ' + nx.n + '.'}`); } };
 let sagreOn = false;   // il cartellino «Sagre» è in vista?
 function drawCats() {
@@ -271,10 +271,10 @@ const nextDay = () => { if (only === 'note' || only === 'poi' || q.trim() || kid
   if (keep !== 'later') { when = 'later'; const hit = visible().some(e => isFinite(e.e) && !e.demo); when = keep; if (hit) return { o: 'later', n: 'più avanti' }; }
   when = keep; return null; };
 const showCat = k => { if (!cats.has(k)) setOnly(null); };
-$('cats').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const k = b.dataset.c; setOnly(!k || only === k ? null : k); };
+$('cats').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const k = b.dataset.c; setOnly(!k || only === k ? null : k); listTop(); };
 drawCats();
 $('q').value = q;
-$('q').oninput = () => { q = $('q').value; render(); };
+$('q').oninput = () => { q = $('q').value; render(); listTop(); };
 
 /* ---------- mappa ---------- */
 const base = new URL('.', location.href).href;
@@ -745,6 +745,7 @@ $('rail').onclick = ev => { const b = ev.target.closest('.mini'); if (b) open(b.
 function setView(v, redraw = true) {
   view = v;
   if (redraw) { back = null; selected = null; sheet(''); line(null); render(); } else drawTabs();
+  hdReset();
 }
 function drawTabs() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('is-active', b.dataset.v === view || (wide.matches && view === 'map' && b.dataset.v === 'list')));
@@ -974,4 +975,45 @@ setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.no
 if (DD && $('intro')) $('intro').querySelector('.intro-tag')?.insertAdjacentHTML('afterend', ill('linea', 'ill-linea'));
 if (cloud) { sync(); setInterval(sync, 20e3); addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); if (nick.trim()) cloud.nick(nick.trim()).catch(() => {}); }
 addEventListener('claude:export', e => e.detail.setRows('#panel', visible().map(x => ({ Evento: x.t, Categoria: CATS[x.c].n, Quando: span(x), Dove: x.p, Descrizione: x.d }))));
+/* ---------- v34: la testata si ritira. Scorrendo l'elenco restano logo, ricerca e giorni; categorie e schede scorrono via
+   insieme alla lista (un px per ogni px scorso) e tornano appena si risale. Su telefono si ritira anche la barra in basso.
+   I numeri vanno in variabili CSS: --sc e --sp solo su testata e schede (cambiano a ogni fotogramma: niente ricalcolo di tutta la pagina),
+   le misure su #app. Il resto lo fa il blocco «v34» di app.css. ---------- */
+function hdS() { return hdS.v || (hdS.v = { sc: 0, last: 0, max: 0, raf: 0, hd: document.querySelector('#side > header'), tabs: document.querySelector('.tabs') }); }
+function hdApply() { const HD = hdS(), sc = HD.sc.toFixed(1), sp = HD.max ? (HD.sc / HD.max).toFixed(3) : '0'; HD.raf = 0;
+  [HD.hd, HD.tabs].forEach(e => { e.style.setProperty('--sc', sc); e.style.setProperty('--sp', sp); }); $('app').classList.toggle('is-scrolled', $('panel').scrollTop > 2); }
+function hdMeasure() {
+  const HD = hdS(), a = $('app'), side = $('side'), hd = HD.hd, cats = $('cats'), w = wide.matches;
+  const fix = [$('days'), hd.querySelector('.top')].find(e => e.offsetHeight) || hd, cs = getComputedStyle(hd);
+  const hh = hd.offsetHeight, line = fix === hd ? 0 : fix.offsetTop + fix.offsetHeight + (w ? 6 : 2), ct = cats.offsetHeight ? cats.offsetTop : line;
+  const pad = w ? parseFloat(getComputedStyle(side).paddingTop) || 0 : 0, th = w ? HD.tabs.offsetHeight : 0, gap = w ? 6 : 0;
+  const oh = pad + hh + (w ? gap + th : 0), max = Math.max(0, w ? hh + gap + th - line : hh - (parseFloat(cs.paddingBottom) || 0) - line);
+  HD.max = max < 8 ? 0 : max; HD.sc = Math.min(HD.sc, HD.max, Math.max(0, $('panel').scrollTop));
+  a.style.setProperty('--oh', oh); a.style.setProperty('--tt', pad + hh + gap); a.style.setProperty('--tg', Math.max(0, hh + gap - line)); a.style.setProperty('--cg', Math.max(0, ct - line));
+  hdApply();
+}
+/* cambia la pagina: testata intera e lista dall'inizio */
+function hdReset() { const HD = hdS(), p = $('panel'); HD.sc = 0; HD.last = 0; if (p.scrollTop) p.scrollTop = 0; hdMeasure(); }
+/* cambia il giorno, la categoria o la ricerca: la lista riparte dall'inizio ma la testata resta com'è (ritirata se lo era) */
+function listTop() { const HD = hdS(), p = $('panel'), t = Math.min(p.scrollTop, HD.sc); HD.last = t; if (p.scrollTop !== t) p.scrollTop = t; }
+{
+  const HD = hdS(), p = $('panel'), hd = HD.hd, tabs = HD.tabs;
+  p.addEventListener('scroll', () => {
+    const s = p.scrollTop, top = p.scrollHeight - p.clientHeight;
+    if (s > top + 1) return;                                  // rimbalzo in fondo (iPhone): non conta
+    const d = s - HD.last; HD.last = Math.max(0, s);
+    const lim = top > HD.max + 60 ? HD.max : 0;               // lista corta: la testata resta dov'è
+    HD.sc = s <= 0 ? 0 : Math.min(lim, s, Math.max(0, HD.sc + d));      // mai più ritirata di quanto si è scorso: sotto la testata non resta un buco
+    if (!HD.raf) HD.raf = requestAnimationFrame(hdApply);
+  }, { passive: true });
+  /* su PC la rotella o il trackpad sopra la testata fanno scorrere la lista */
+  [hd, tabs].forEach(el => el.addEventListener('wheel', ev => { if (wide.matches && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) p.scrollTop += ev.deltaY * (ev.deltaMode === 1 ? 16 : 1); }, { passive: true }));
+  /* chi arriva con la tastiera su un comando nascosto lo deve vedere: la testata torna intera */
+  [hd, tabs].forEach(el => el.addEventListener('focusin', ev => { if (HD.sc > 0 && ev.target.matches(':focus-visible')) { HD.sc = 0; hdApply(); } }));
+  addEventListener('resize', hdMeasure); wide.addEventListener('change', hdReset);
+  if (window.ResizeObserver) new ResizeObserver(hdMeasure).observe(hd);
+  document.fonts?.ready?.then(hdMeasure);
+  hdMeasure();
+}
+/* ---------- fine v34 ---------- */
 }

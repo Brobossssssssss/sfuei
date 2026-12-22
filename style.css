@@ -1675,3 +1675,32 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 }
 @media (prefers-reduced-motion:reduce){:root:root .intro,:root:root .intro *,:root:root .intro::before{animation:none!important;transition:none!important}}
 /* ============ fine v32 · più marchio ============ */
+/* ============ v34 · LA TESTATA SI RITIRA ============ */
+/* Chiesto da Roberto il 22/12/2026: scorrendo l'elenco restano fermi solo logo, ricerca e giorni; categorie e schede
+   scorrono via insieme alla lista e la lista prende tutta l'altezza. Tornano appena si risale.
+   Come funziona: la lista scorre SOTTO la testata. app.js scrive mentre scorri, su <header> e su .tabs,
+   --sc = di quanti px la testata è ritirata e --sp = lo stesso da 0 a 1; su #app le misure (--oh = altezza della testata intera).
+   La carta della testata è un foglio a parte (header::before) che si accorcia dal basso; categorie e schede salgono
+   di --sc e spariscono dietro la riga dei giorni (clip-path). Niente cambia misura: nessuno scatto. */
+#app{--sc:0;--sp:0;--oh:171;--tt:352;--tg:0;--cg:0}
+:root:root .panel{scroll-padding-top:calc((var(--oh) + 8) * 1px)}
+@media (max-width:899px){
+  :root:root #app.on-board #side>header{background:none;box-shadow:none}
+  :root:root #app.on-board #side>header::before{content:"";position:absolute;left:0;right:0;top:0;height:calc((var(--oh) - var(--sc)) * 1px);z-index:-1;pointer-events:none;
+    background:var(--wall) var(--grain);box-shadow:0 8px 10px -8px rgba(21,21,21,.4)}
+  :root:root #app.on-board #cats{transform:translateY(calc(var(--sc) * -1px));clip-path:inset(max(0px,calc((var(--sc) - var(--cg)) * 1px)) 0 0 0)}
+  /* la barra in basso scende fuori dallo schermo mentre scendi e torna appena risali */
+  :root:root #app.on-board .tabs{transform:translateY(calc(var(--sp) * (72px + env(safe-area-inset-bottom))))}
+}
+@media (min-width:900px){
+  #app{--oh:398}
+  /* su PC testata e schede stavano SOPRA la lista e le toglievano metà altezza: ora le stanno davanti, come su telefono */
+  :root:root #app #side>header{position:absolute;left:0;right:0;top:20px;z-index:7;background:none;box-shadow:none}
+  :root:root #side>header::before{content:"";position:absolute;left:0;right:0;top:-20px;height:calc((var(--oh) - var(--sc)) * 1px);z-index:-1;pointer-events:none;background:var(--wall) var(--grain)}
+  :root:root #app.is-scrolled #side>header::before{box-shadow:0 8px 10px -8px rgba(21,21,21,.4)}
+  :root:root #side #cats{transform:translateY(calc(var(--sc) * -1px));clip-path:inset(max(0px,calc((var(--sc) - var(--cg)) * 1px)) -8px -8px -8px)}
+  :root:root #side .tabs{position:absolute;left:0;right:0;top:calc(var(--tt) * 1px);margin:0;z-index:8;transform:translateY(calc(var(--sc) * -1px));
+    clip-path:inset(max(0px,calc((var(--sc) - var(--tg)) * 1px)) -8px calc(var(--sp) * 8px - 8px) 0)}
+  :root:root #side .panel{padding-top:calc((var(--oh) - 4) * 1px)}
+}
+/* ============ fine v34 · la testata si ritira ============ */
