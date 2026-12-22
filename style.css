@@ -1427,3 +1427,15 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root .sf-form details.more>.sf-btn{margin-top:16px}
 :root .sf-form details.more>.sf-field{margin-top:16px}
 :root .sf-form details.more>summary+.sf-field{margin-top:4px}
+
+/* v28 · GIÀ CHE SEI LÌ e RICORRENZE */
+:root .nearby{margin:20px 0 8px;display:grid;gap:8px}
+:root .nearby>b{font-family:var(--font-block);font-weight:400;text-transform:lowercase;font-size:19px;line-height:22px;border-bottom:3px solid var(--ink);padding-bottom:4px;margin-bottom:2px}
+:root .nb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;padding:6px 8px 6px 10px;background:var(--field);border:2px solid var(--ink);border-radius:3px;text-align:left;color:var(--ink);cursor:pointer;font-family:var(--font-body)}
+:root .nb:hover,:root .nb:focus-visible{background:var(--acid)}
+:root .nb b{display:block;font:800 15px/1.15 var(--font-body)}
+:root .nb small{display:block;font:500 12.5px/1.25 var(--font-body);color:var(--text-secondary);margin-top:2px}
+:root .nb .sq{width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--ink);flex:none}
+:root .nb .sq svg{width:20px;height:20px}
+:root .nb>i{font-size:18px}
+:root .rec-lead{margin:-6px 0 12px;color:var(--text-secondary)}
