@@ -1,0 +1,12 @@
+{
+  "pasolini-cervignano": { "p": "Teatro Pasolini, Cervignano", "a": "Piazza Indipendenza 34, Cervignano del Friuli", "ll": [13.3342, 45.8226], "nomi": [] },
+  "comunale-monfalcone": { "p": "Teatro Comunale, Monfalcone", "a": "Corso del Popolo 20, Monfalcone", "ll": [13.5343, 45.8096], "nomi": [] },
+  "verdi-trieste": { "p": "Teatro Verdi, Trieste", "a": "Riva Tre Novembre 1, Trieste", "ll": [13.7685, 45.6509], "nomi": ["Teatro Lirico Giuseppe Verdi"] },
+  "luttazzi-trieste": { "p": "Sala Luttazzi, Magazzino 26, Trieste", "a": "Magazzino 26, Porto Vecchio, Trieste", "ll": [13.7624, 45.6653], "nomi": ["Sala Lelio Luttazzi"] },
+  "aldo-moro-cordenons": { "p": "Centro culturale Aldo Moro, Cordenons", "a": "Via Traversagna 4, Cordenons", "ll": [12.7010, 45.9845], "nomi": ["Centro Culturale Aldo Moro – Cordenons"] },
+  "infopoint-piancavallo": { "p": "InfoPoint, Piancavallo", "a": "Piazzale Della Puppa, Piancavallo (Aviano)", "ll": [12.5151, 46.1065], "nomi": ["InfoPoint – Piancavallo di Aviano"] },
+  "sala-convegni-piancavallo": { "p": "Sala Convegni, Piancavallo", "a": "Piazzale Della Puppa, Piancavallo (Aviano)", "ll": [12.5151, 46.1065], "nomi": ["Sala Convegni – Piancavallo di Aviano"] },
+  "mascherini-azzano": { "p": "Teatro Mascherini, Azzano Decimo", "a": "Via Divisione Julia 9, Azzano Decimo", "ll": [12.7044, 45.8859], "nomi": ["Teatro Marcello Mascherini"] },
+  "pileo-prata": { "p": "Teatro Pileo, Prata di Pordenone", "a": "Via Cesare Battisti 53, Prata di Pordenone", "ll": [12.5940, 45.8924], "nomi": ["Teatro Comunale Pileo"] },
+  "gozzi-pasiano": { "p": "Teatro Gozzi, Pasiano di Pordenone", "a": "Via Roma 113, Pasiano di Pordenone", "ll": [12.6268, 45.8499], "nomi": ["Teatro Comunale Gozzi"] }
+}

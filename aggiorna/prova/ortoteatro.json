@@ -1,0 +1,16 @@
+{ "events": [
+ { "id": 3001, "url": "https://www.ortoteatro.it/evento/ad-azzano-decimo-ullalla/", "title": "Ad Azzano Decimo ULLALLÀ! IL PRINCIPE RANOCCHIO &#8211; Compagnia Amaltheatro [A teatro anch&#8217;io]", "description": "", "all_day": false,
+   "start_date": "2027-01-17 17:00:00", "end_date": "2027-01-17 17:00:00", "utc_start_date": "2027-01-17 16:00:00", "utc_end_date": "2027-01-17 16:00:00", "cost": "€5",
+   "categories": [ { "name": "A teatro Anchio" }, { "name": "Azzano Decimo" }, { "name": "Bambini e Famiglie" } ], "tags": [],
+   "venue": { "venue": "Teatro Marcello Mascherini", "address": "via Divisione Julia 9", "city": "Azzano Decimo", "zip": "33082" } },
+ { "id": 3002, "url": "https://www.ortoteatro.it/evento/a-piancavallo-concerto/", "title": "A Piancavallo concerto AGLIO OLIO E SWING", "description": "<p>Ingresso gratuito</p>", "all_day": false,
+   "start_date": "2027-01-09 20:45:00", "end_date": "2027-01-09 20:45:00", "utc_start_date": "2027-01-09 19:45:00", "utc_end_date": "2027-01-09 19:45:00", "cost": "",
+   "categories": [ { "name": "Concerti" }, { "name": "Piancavallo" } ], "tags": [],
+   "venue": { "venue": "Sala Convegni &#8211; Piancavallo di Aviano", "address": "piazzale Della Puppa", "city": "Aviano" } },
+ { "id": 3003, "url": "https://www.ortoteatro.it/evento/a-busto-arsizio/", "title": "A Busto Arsizio Ortoteatro in tournée", "description": "", "all_day": false,
+   "start_date": "2027-01-06 17:00:00", "end_date": "2027-01-06 17:00:00", "utc_start_date": "2027-01-06 16:00:00", "utc_end_date": "2027-01-06 16:00:00", "cost": "",
+   "categories": [ { "name": "Tournée Ortoteatro" } ], "tags": [], "venue": { "venue": "Teatro San Giovanni Bosco", "city": "Busto Arsizio" } },
+ { "id": 3004, "url": "https://www.ortoteatro.it/evento/stelle-di-maggio-1/", "title": "A Pordenone STELLE DI MAGGIO", "description": "", "all_day": false,
+   "start_date": "2027-01-22 20:45:00", "end_date": "2027-01-22 20:45:00", "utc_start_date": "2027-01-22 19:45:00", "utc_end_date": "2027-01-22 19:45:00", "cost": "",
+   "categories": [ { "name": "Teatro per adulti" } ], "tags": [], "venue": [] }
+] }

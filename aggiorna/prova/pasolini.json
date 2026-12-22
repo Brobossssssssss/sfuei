@@ -1,0 +1,15 @@
+{ "total": 4, "total_pages": 1, "events": [
+ { "id": 6968, "url": "https://www.teatropasolini.it/evento/cristina-dona-trio/", "title": "CRISTINA DONÀ TRIO <br> L&#8217;arte di scomparire tour", "description": "<p>Testo di prova.</p>", "all_day": false,
+   "start_date": "2027-01-15 20:45:00", "end_date": "2027-01-15 23:00:00", "utc_start_date": "2027-01-15 19:45:00", "utc_end_date": "2027-01-15 22:00:00", "cost": "",
+   "categories": [ { "name": "Musica", "slug": "musica", "id": 5 } ], "tags": [], "venue": [],
+   "custom_fields": { "_ecp_custom_2": { "label": "Prezzo intero", "value": "€18,00" }, "_ecp_custom_4": { "label": "Prezzo ridotto", "value": "€15,00" }, "_ecp_custom_5": { "label": "Prezzo ridotto giovani", "value": "€12,00" } } },
+ { "id": 7001, "url": "https://www.teatropasolini.it/evento/gullivers-travels/", "title": "Gulliver&#8217;s Travels", "description": "", "all_day": false,
+   "start_date": "2027-01-12 10:00:00", "end_date": "2027-01-12 13:00:00", "utc_start_date": "2027-01-12 09:00:00", "utc_end_date": "2027-01-12 12:00:00", "cost": "",
+   "categories": [ { "name": "Contatto TIG" } ], "tags": [], "venue": [], "custom_fields": [] },
+ { "id": 7002, "url": "https://www.teatropasolini.it/evento/dorita-cosasenti/", "title": "Dorita CosaSenti", "description": "", "all_day": false,
+   "start_date": "2027-01-06 17:00:00", "end_date": "2027-01-06 18:00:00", "utc_start_date": "2027-01-06 16:00:00", "utc_end_date": "2027-01-06 17:00:00", "cost": "",
+   "categories": [ { "name": "Contatto TIG" } ], "tags": [], "venue": [], "custom_fields": [] },
+ { "id": 7003, "url": "https://www.teatropasolini.it/evento/mostra/", "title": "Una mostra", "description": "", "all_day": true,
+   "start_date": "2027-01-10 00:00:00", "end_date": "2027-01-20 23:59:59", "utc_start_date": "2027-01-09 23:00:00", "utc_end_date": "2027-01-20 22:59:59", "cost": "",
+   "categories": [], "tags": [], "venue": [], "custom_fields": [] }
+] }

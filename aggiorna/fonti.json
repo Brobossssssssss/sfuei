@@ -1,0 +1,66 @@
+{
+  "giorni": 45,
+  "durata_minuti": { "predefinita": 120, "bambini": 60 },
+  "user_agent": "aggiorna-eventi/1.0",
+  "fonti": [
+    {
+      "chiave": "pasolini",
+      "nome": "Teatro Pasolini, Cervignano",
+      "api": "https://www.teatropasolini.it/wp-json/tribe/events/v1/events",
+      "luogo_fisso": "pasolini-cervignano",
+      "predefinito": { "c": "cultura", "tag": "Teatro" },
+      "categorie": {
+        "Contatto TIG": { "c": "cultura", "tag": "Teatro ragazzi", "kids": true, "scuole": true },
+        "Musica": { "c": "musica", "tag": "Concerto" },
+        "Teatro e danza": { "c": "cultura", "tag": "Teatro" },
+        "Cinema": { "c": "cultura", "tag": "Cinema" }
+      },
+      "prezzo_campi": { "Prezzo intero": "", "Prezzo ridotto": "ridotto" }
+    },
+    {
+      "chiave": "monfalcone",
+      "nome": "Teatro Comunale di Monfalcone",
+      "api": "https://www.teatromonfalcone.it/wp-json/tribe/events/v1/events",
+      "luogo_fisso": "comunale-monfalcone",
+      "predefinito": { "c": "cultura", "tag": "Teatro" },
+      "categorie": {
+        "Dentro la scena": { "c": "cultura", "tag": "Conferenza" },
+        "Piccolipalchi": { "c": "cultura", "tag": "Teatro ragazzi", "kids": true },
+        "Musica": { "c": "musica", "tag": "Concerto" },
+        "Prosa": { "c": "cultura", "tag": "Teatro" }
+      }
+    },
+    {
+      "chiave": "triestecultura",
+      "nome": "Trieste Cultura, Comune di Trieste",
+      "api": "https://www.triestecultura.it/wp-json/tribe/events/v1/events",
+      "predefinito": { "c": "cultura" },
+      "etichette": {
+        "Musica": { "c": "musica", "tag": "Concerto" }
+      },
+      "categorie": {
+        "Mostra": { "salta": true },
+        "Presentazione libro": { "c": "cultura", "tag": "Letteratura" },
+        "Conferenza": { "c": "cultura", "tag": "Conferenza" },
+        "Visita guidata": { "c": "cultura", "tag": "Visita" },
+        "Spettacolo": { "c": "cultura", "tag": "Teatro" }
+      }
+    },
+    {
+      "chiave": "ortoteatro",
+      "nome": "Ortoteatro",
+      "api": "https://www.ortoteatro.it/wp-json/tribe/events/v1/events",
+      "predefinito": { "c": "cultura" },
+      "categorie": {
+        "Tournée Ortoteatro": { "salta": true },
+        "UTEA Cordenons": { "salta": true },
+        "A teatro Anch'io": { "c": "cultura", "tag": "Teatro ragazzi", "kids": true },
+        "A teatro Anchio": { "c": "cultura", "tag": "Teatro ragazzi", "kids": true },
+        "Bambini e Famiglie": { "c": "cultura", "tag": "Per bambini", "kids": true },
+        "Concerti": { "c": "musica", "tag": "Concerto" },
+        "Teatro per adulti": { "c": "cultura", "tag": "Teatro" },
+        "Teatro per giovani/adulti (da 11 anni in su)": { "c": "cultura", "tag": "Teatro" }
+      }
+    }
+  ]
+}

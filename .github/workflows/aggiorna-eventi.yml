@@ -1,0 +1,47 @@
+name: Aggiorna eventi
+
+# Ogni mattina alle 6:07 (ora italiana) rilegge i calendari delle fonti e riscrive eventi.json.
+# Nessuna AI e nessuna chiave segreta: solo Node. Si può anche avviare a mano dalla scheda Actions.
+on:
+  schedule:
+    - cron: '7 6 * * *'
+      timezone: 'Europe/Rome'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aggiorna-eventi
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Legge le fonti e riscrive eventi.json
+        run: node aggiorna/aggiorna.mjs
+        env:
+          TZ: Europe/Rome
+      - name: Tiene sveglia la bacheca (i progetti Supabase gratuiti vanno in pausa dopo 7 giorni fermi)
+        if: always()
+        continue-on-error: true
+        run: |
+          URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" config.js | head -1)
+          KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" config.js | head -1)
+          curl -s -m 20 -o /dev/null -w "bacheca: risposta %{http_code}\n" "$URL/rest/v1/pins?select=id&limit=1" -H "apikey: $KEY" || true
+      - name: Salva nel repository, solo se qualcosa è cambiato
+        if: always()
+        run: |
+          git config user.name "aggiorna-eventi"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add eventi.json aggiorna/stato.json aggiorna/da-controllare.json
+          if git diff --cached --quiet; then echo "niente di nuovo"; exit 0; fi
+          git commit -m "Eventi: aggiornamento del $(TZ=Europe/Rome date +%F)"
+          git pull --rebase
+          git push

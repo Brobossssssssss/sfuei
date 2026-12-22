@@ -1,0 +1,14 @@
+{ "events": [
+ { "id": 901, "url": "https://triestecultura.it/evento/lezioni-di-storia-invenzioni-del-nostro-mondo-5/", "title": "Costantino D&#8217;Orazio &#8211; La pop art", "description": "<p>Ingresso libero fino ad esaurimento dei posti.</p>", "all_day": false,
+   "start_date": "2027-01-17 11:00:00", "end_date": "2027-01-17 11:00:00", "utc_start_date": "2027-01-17 10:00:00", "utc_end_date": "2027-01-17 10:00:00", "cost": "",
+   "categories": [ { "name": "Conferenza" } ], "tags": [ { "name": "Storia" } ],
+   "venue": { "id": 125, "venue": "Teatro Lirico Giuseppe Verdi", "address": "Riva Tre Novembre", "city": null, "zip": null } },
+ { "id": 902, "url": "https://triestecultura.it/evento/mattinate-musicali/", "title": "Mattinate e Serate Musicali Internazionali", "description": "", "all_day": false,
+   "start_date": "2027-01-17 11:00:00", "end_date": "2027-01-17 11:00:00", "utc_start_date": "2027-01-17 10:00:00", "utc_end_date": "2027-01-17 10:00:00", "cost": "",
+   "categories": [ { "name": "Spettacolo" } ], "tags": [ { "name": "Musica" } ],
+   "venue": { "id": 198, "venue": "Sala Lelio Luttazzi", "address": "Magazzino 26 - Porto Vecchio", "city": "Trieste", "zip": "34135" } },
+ { "id": 903, "url": "https://triestecultura.it/evento/carso-grand-tour/", "title": "Carso Grand Tour", "description": "", "all_day": false,
+   "start_date": "2027-01-14 17:30:00", "end_date": "2027-01-14 17:30:00", "utc_start_date": "2027-01-14 16:30:00", "utc_end_date": "2027-01-14 16:30:00", "cost": "",
+   "categories": [ { "name": "Presentazione libro" } ], "tags": [],
+   "venue": { "id": 163, "venue": "Biblioteca comunale di San Dorligo della Valle-Dolina", "address": "Bagnoli della Rosandra,", "city": "Trieste" } }
+] }
