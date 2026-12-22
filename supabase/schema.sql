@@ -103,16 +103,11 @@ begin
   return new;
 end $$;
 
-drop trigger if exists pins_limit on pins;
-create trigger pins_limit before insert on pins for each row execute function sf_limit('author', '20');
-drop trigger if exists notes_limit on notes;
-create trigger notes_limit before insert on notes for each row execute function sf_limit('author', '200');
-drop trigger if exists marks_limit on marks;
-create trigger marks_limit before insert on marks for each row execute function sf_limit('author', '30');
-drop trigger if exists goings_limit on goings;
-create trigger goings_limit before insert on goings for each row execute function sf_limit('who', '300');
-drop trigger if exists reports_limit on reports;
-create trigger reports_limit before insert on reports for each row execute function sf_limit('who', '30');
+create or replace trigger pins_limit before insert on pins for each row execute function sf_limit('author', '20');
+create or replace trigger notes_limit before insert on notes for each row execute function sf_limit('author', '200');
+create or replace trigger marks_limit before insert on marks for each row execute function sf_limit('author', '30');
+create or replace trigger goings_limit before insert on goings for each row execute function sf_limit('who', '300');
+create or replace trigger reports_limit before insert on reports for each row execute function sf_limit('who', '30');
 
 -- Permessi: dal 2026 Supabase non espone più da solo le tabelle nuove, vanno dati a mano.
 grant usage on schema public to anon, authenticated;
@@ -132,72 +127,51 @@ alter table mark_votes enable row level security;
 alter table place_votes enable row level security;
 alter table reports enable row level security;
 
-drop policy if exists "leggi profili" on profiles;
-create policy "leggi profili" on profiles for select using (true);
-drop policy if exists "crea il tuo profilo" on profiles;
-create policy "crea il tuo profilo" on profiles for insert to authenticated with check (id = auth.uid());
-drop policy if exists "cambia il tuo profilo" on profiles;
-create policy "cambia il tuo profilo" on profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
-
-drop policy if exists "leggi pin" on pins;
-create policy "leggi pin" on pins for select using (true);
-drop policy if exists "attacca pin" on pins;
-create policy "attacca pin" on pins for insert to authenticated with check (author = auth.uid());
-drop policy if exists "cambia i tuoi pin" on pins;
-create policy "cambia i tuoi pin" on pins for update to authenticated using (author = auth.uid()) with check (author = auth.uid());
-drop policy if exists "stacca i tuoi pin" on pins;
-create policy "stacca i tuoi pin" on pins for delete to authenticated using (author = auth.uid());
-
-drop policy if exists "leggi ci vado" on goings;
-create policy "leggi ci vado" on goings for select using (true);
-drop policy if exists "ci vado" on goings;
-create policy "ci vado" on goings for insert to authenticated with check (who = auth.uid());
-drop policy if exists "non ci vado più" on goings;
-create policy "non ci vado più" on goings for delete to authenticated using (who = auth.uid());
-
-drop policy if exists "leggi bacheca" on notes;
-create policy "leggi bacheca" on notes for select using (true);
-drop policy if exists "scrivi in bacheca" on notes;
-create policy "scrivi in bacheca" on notes for insert to authenticated with check (author = auth.uid());
-drop policy if exists "togli il tuo messaggio" on notes;
-create policy "togli il tuo messaggio" on notes for delete to authenticated using (author = auth.uid());
-
-drop policy if exists "leggi conferme" on stills;
-create policy "leggi conferme" on stills for select using (true);
-drop policy if exists "conferma" on stills;
-create policy "conferma" on stills for insert to authenticated with check (who = auth.uid());
-drop policy if exists "cambia conferma" on stills;
-create policy "cambia conferma" on stills for update to authenticated using (who = auth.uid()) with check (who = auth.uid());
-drop policy if exists "togli conferma" on stills;
-create policy "togli conferma" on stills for delete to authenticated using (who = auth.uid());
-
-drop policy if exists "leggi note" on marks;
-create policy "leggi note" on marks for select using (true);
-drop policy if exists "lascia nota" on marks;
-create policy "lascia nota" on marks for insert to authenticated with check (author = auth.uid());
-drop policy if exists "stacca la tua nota" on marks;
-create policy "stacca la tua nota" on marks for delete to authenticated using (author = auth.uid());
-
-drop policy if exists "leggi voti" on mark_votes;
-create policy "leggi voti" on mark_votes for select using (true);
-drop policy if exists "vota" on mark_votes;
-create policy "vota" on mark_votes for insert to authenticated with check (who = auth.uid());
-drop policy if exists "cambia voto" on mark_votes;
-create policy "cambia voto" on mark_votes for update to authenticated using (who = auth.uid()) with check (who = auth.uid());
-drop policy if exists "togli voto" on mark_votes;
-create policy "togli voto" on mark_votes for delete to authenticated using (who = auth.uid());
-
-drop policy if exists "leggi voti ai posti" on place_votes;
-create policy "leggi voti ai posti" on place_votes for select using (true);
-drop policy if exists "vota un posto" on place_votes;
-create policy "vota un posto" on place_votes for insert to authenticated with check (who = auth.uid());
-drop policy if exists "cambia voto al posto" on place_votes;
-create policy "cambia voto al posto" on place_votes for update to authenticated using (who = auth.uid()) with check (who = auth.uid());
-drop policy if exists "togli voto al posto" on place_votes;
-create policy "togli voto al posto" on place_votes for delete to authenticated using (who = auth.uid());
-
-drop policy if exists "segnala" on reports;
-create policy "segnala" on reports for insert to authenticated with check (who = auth.uid());
+-- Regole: chi può fare cosa, riga per riga.
+-- (tabella, nome della regola, azione, chi, quali righe può vedere o toccare, quali righe può scrivere)
+do $$
+declare r record;
+begin
+  for r in select * from (values
+    ('profiles', 'leggi profili', 'select', null, 'true', null),
+    ('profiles', 'crea il tuo profilo', 'insert', 'authenticated', null, 'id = auth.uid()'),
+    ('profiles', 'cambia il tuo profilo', 'update', 'authenticated', 'id = auth.uid()', 'id = auth.uid()'),
+    ('pins', 'leggi pin', 'select', null, 'true', null),
+    ('pins', 'attacca pin', 'insert', 'authenticated', null, 'author = auth.uid()'),
+    ('pins', 'cambia i tuoi pin', 'update', 'authenticated', 'author = auth.uid()', 'author = auth.uid()'),
+    ('pins', 'stacca i tuoi pin', 'delete', 'authenticated', 'author = auth.uid()', null),
+    ('goings', 'leggi ci vado', 'select', null, 'true', null),
+    ('goings', 'ci vado', 'insert', 'authenticated', null, 'who = auth.uid()'),
+    ('goings', 'non ci vado più', 'delete', 'authenticated', 'who = auth.uid()', null),
+    ('notes', 'leggi bacheca', 'select', null, 'true', null),
+    ('notes', 'scrivi in bacheca', 'insert', 'authenticated', null, 'author = auth.uid()'),
+    ('notes', 'togli il tuo messaggio', 'delete', 'authenticated', 'author = auth.uid()', null),
+    ('stills', 'leggi conferme', 'select', null, 'true', null),
+    ('stills', 'conferma', 'insert', 'authenticated', null, 'who = auth.uid()'),
+    ('stills', 'cambia conferma', 'update', 'authenticated', 'who = auth.uid()', 'who = auth.uid()'),
+    ('stills', 'togli conferma', 'delete', 'authenticated', 'who = auth.uid()', null),
+    ('marks', 'leggi note', 'select', null, 'true', null),
+    ('marks', 'lascia nota', 'insert', 'authenticated', null, 'author = auth.uid()'),
+    ('marks', 'stacca la tua nota', 'delete', 'authenticated', 'author = auth.uid()', null),
+    ('mark_votes', 'leggi voti', 'select', null, 'true', null),
+    ('mark_votes', 'vota', 'insert', 'authenticated', null, 'who = auth.uid()'),
+    ('mark_votes', 'cambia voto', 'update', 'authenticated', 'who = auth.uid()', 'who = auth.uid()'),
+    ('mark_votes', 'togli voto', 'delete', 'authenticated', 'who = auth.uid()', null),
+    ('place_votes', 'leggi voti ai posti', 'select', null, 'true', null),
+    ('place_votes', 'vota un posto', 'insert', 'authenticated', null, 'who = auth.uid()'),
+    ('place_votes', 'cambia voto al posto', 'update', 'authenticated', 'who = auth.uid()', 'who = auth.uid()'),
+    ('place_votes', 'togli voto al posto', 'delete', 'authenticated', 'who = auth.uid()', null),
+    ('reports', 'segnala', 'insert', 'authenticated', null, 'who = auth.uid()')
+  ) as t(tbl, name, cmd, who, rows_ok, new_ok) loop
+    if exists (select 1 from pg_policies where schemaname = 'public' and tablename = r.tbl and policyname = r.name) then
+      execute format('alter policy %I on public.%I to %s', r.name, r.tbl, coalesce(r.who, 'public'))
+        || coalesce(' using (' || r.rows_ok || ')', '') || coalesce(' with check (' || r.new_ok || ')', '');
+    else
+      execute format('create policy %I on public.%I for %s to %s', r.name, r.tbl, r.cmd, coalesce(r.who, 'public'))
+        || coalesce(' using (' || r.rows_ok || ')', '') || coalesce(' with check (' || r.new_ok || ')', '');
+    end if;
+  end loop;
+end $$;
 
 -- Fa rileggere subito le tabelle al servizio che risponde all'app
 notify pgrst, 'reload schema';
