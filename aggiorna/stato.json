@@ -1,1 +1,34 @@
-{}
+{
+ "quando": "2026-12-22T15:05:58.485Z",
+ "fonti": {
+  "pasolini": {
+   "letti": 20,
+   "entrati": 10,
+   "gia_a_mano": 5
+  },
+  "monfalcone": {
+   "letti": 9,
+   "entrati": 9,
+   "gia_a_mano": 1
+  },
+  "triestecultura": {
+   "letti": 13,
+   "entrati": 5,
+   "gia_a_mano": 5
+  },
+  "ortoteatro": {
+   "letti": 70,
+   "entrati": 11,
+   "gia_a_mano": 16
+  }
+ },
+ "fallimenti": {},
+ "totale": 35,
+ "da_controllare": 39,
+ "categorie_non_previste": [
+  "ortoteatro: Cinema adulti",
+  "ortoteatro: Escursione",
+  "ortoteatro: Piancavallo",
+  "pasolini: Teatro a merenda"
+ ]
+}
