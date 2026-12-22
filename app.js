@@ -10,7 +10,7 @@ const wide = matchMedia('(min-width: 900px)');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const boot = window.claude?.hot?.data ?? {};
 const cloud = window.SFCloud || null;
-const R = { pins: [], go: {}, mine: new Set(), notes: {}, still: {}, marks: [], ok: false };
+const R = { pins: [], go: {}, mine: new Set(), notes: {}, still: {}, marks: [], pv: {}, ok: false };
 
 /* ---------- stato ---------- */
 let mine = store.get('pins', []).map(e => (e.e === null ? { ...e, e: Infinity } : e));
@@ -193,9 +193,14 @@ const needNick = () => { if (!cloud || nick.trim()) return false; close(true); s
 async function sync() {
   if (!cloud) return;
   try {
-    const d = await cloud.pull(), uid = cloud.uid();
+    const [d, pv] = await Promise.all([cloud.pull(), cloud.placeVotes ? cloud.placeVotes().catch(() => null) : null]), uid = cloud.uid();
     R.pins = d.pins.map(r => ({ id: r.id, c: 'utenti', k: r.kind, user: r.profiles?.nick || 'qualcuno', mine: r.author === uid, t: r.title, s: +new Date(r.starts_at), e: +new Date(r.ends_at),
-      p: r.place || 'Punto sulla mappa', a: r.address || '', tag: r.kind === 'poi' ? 'Posto' : CATS[r.kind].n, ll: [r.lon, r.lat], d: r.descr || '', g: 0, h: r.tag || '' }));
+      p: r.place || 'Punto sulla mappa', a: r.address || '', tag: r.kind === 'poi' ? 'Posto' : CATS[r.kind].n, ll: [r.lon, r.lat], d: r.descr || '', g: 0, h: r.tag || '', photo: r.photo || null, ...(r.photo && cloud.photoUrl ? { ph: cloud.photoUrl(r.photo) } : {}) }));
+    /* voti ai posti: il conto è di tutti, il mio voto arriva dal server */
+    if (pv) { R.pv = {}; const my = {}; pv.forEach(v => { const o = (R.pv[v.place] ||= { up: 0, dn: 0 }); v.v > 0 ? o.up++ : o.dn++; if (v.who === uid) my[v.place] = v.v; });
+      /* i voti dati prima che la mappa fosse condivisa salgono una volta sola */
+      if (!store.get('pvSent', false)) { store.set('pvSent', true); Object.entries(pvotes).slice(0, 60).forEach(([k, v]) => { if (!my[k] && (v === 1 || v === -1) && byId(k)) { my[k] = v; const o = (R.pv[k] ||= { up: 0, dn: 0 }); v > 0 ? o.up++ : o.dn++; cloud.votePlace(k, v).catch(() => {}); } }); }
+      pvotes = my; store.set('pvotes', pvotes); }
     R.go = {}; R.mine = new Set(); d.goings.forEach(g => { R.go[g.target] = (R.go[g.target] || 0) + 1; if (g.who === uid) R.mine.add(g.target); });
     going = [...R.mine]; store.set('going', going);
     R.notes = {}; d.notes.forEach(n => (R.notes[n.target] ||= []).push({ u: n.profiles?.nick || 'qualcuno', t: n.body }));
@@ -369,6 +374,11 @@ function pinHtml(e) {
   return `<div class="${cls}" style="--size-pin:${w}px;--size-pin-selected:${Math.max(48, w + 6)}px;font-size:${f}px">${sel ? `<span class="sf-pin__title">${esc(e.t)}</span>` : ''}${state}${kind}${e.ph ? `<img class="pin-ph" src="${esc(e.ph)}" alt="">` : sym(e)}${crowd}${e.demo ? ES('is-pin') : ''}${hash(e) && !sel ? `<span class="pin-h">${esc(hash(e))}</span>` : ''}</div>`;
 }
 const isPlace = e => e.c === 'poi' && !e.user;
+/* voti ai posti nella versione condivisa: quanti dicono che vale la visita */
+const pvText = id => { const o = R.pv[id] || { up: 0, dn: 0 }, t = []; if (o.up) t.push(o.up === 1 ? '1 persona dice che vale la visita' : o.up + ' persone dicono che vale la visita'); if (o.dn) t.push((o.dn === 1 ? '1 persona dice' : o.dn + ' dicono') + ' che si può saltare');
+  return t.length ? t.join(', ') + '.' : 'Nessuno ha ancora votato questo posto: il tuo sarebbe il primo voto.'; };
+const likeT = e => { const up = cloud ? (R.pv[e.id]?.up || 0) : 0, mine_ = pvotes[e.id] > 0;
+  return mine_ ? (up > 1 ? 'Vale la visita per te e ' + (up === 2 ? 'un’altra persona' : 'altre ' + (up - 1)) : 'Per te vale la visita') : up ? 'Vale la visita per ' + (up === 1 ? '1 persona' : up + ' persone') : ''; };
 /* ---------- già che sei lì: i posti attorno a un evento, e attorno a un posto gli eventi veri dei prossimi giorni ---------- */
 const fmtNear = k => k < 0.95 ? 'a ' + Math.max(1, Math.round(k * 10)) * 100 + ' m' : 'a ' + (k < 9.5 ? k.toFixed(1).replace('.', ',').replace(',0', '') : Math.round(k)) + ' km';
 const nb = (x, sub) => `<button type="button" class="nb" data-near="${esc(x.id)}">${isPlace(x) ? stamp(x, 'in-row') : `<span class="sq c-${x.c}">${sym(x)}</span>`}<span><b>${esc(x.t)}</b><small>${esc(sub)}</small></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>`;
@@ -507,7 +517,7 @@ function open(id, move = true) {
     ${nearBlock(e)}
     <div class="src sf-meta"><i class="ti ti-${e.user ? 'user-circle' : 'building'}" aria-hidden="true" style="font-size:18px"></i>${e.user ? '@' + esc(e.mine ? me() : e.user) : e.c === 'poi' ? (e.srcs?.length ? `<span>Fonti: ${e.srcs.map(x => `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)}</a>`).join(' · ')}${e.web ? ` · <a href="${esc(e.web)}" target="_blank" rel="noopener">sito ufficiale</a>` : ''}<em class="ver v${e.v}">${e.v === 2 ? 'confermato da più fonti' : e.v === 1 ? V1(e.srcs) : 'posizione verificata, storia da completare'}</em></span>` : 'Posto consigliato') : `<span>Fonte: ${e.src1 ? `<a href="${esc(e.src1.u)}" target="_blank" rel="noopener">${esc(e.src1.n)}</a>` : e.own ? '' : `<a href="${SRC.u}" target="_blank" rel="noopener">${esc(SRC.n)}</a>`}${e.src2 ? `${e.src1 || !e.own ? ' · confermato da ' : ''}<a href="${esc(e.src2.u)}" target="_blank" rel="noopener">${esc(e.src2.n)}</a>` : ''}</span>`}</div>
     ${isPlace(e) ? `<div class="pvote" id="pv"><b>Ci sei stato? Dagli un voto</b><div><button data-v="1" class="${pvotes[id] > 0 ? 'is-on' : ''}" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button><button data-v="-1" class="${pvotes[id] < 0 ? 'is-on' : ''}" aria-pressed="${pvotes[id] < 0}">Si può saltare</button></div>
-      <small>${pvotes[id] ? 'Voto salvato su questo dispositivo. Quando la mappa sarà condivisa, i posti più votati saliranno in evidenza.' : 'Nessuno ha ancora votato questo posto: il tuo sarebbe il primo voto.'}</small></div>` : ''}
+      <small>${cloud && cloud.votePlace ? pvText(id) : pvotes[id] ? 'Voto salvato su questo dispositivo. Nella versione condivisa i voti di tutti si sommano.' : 'Nessuno ha ancora votato questo posto: il tuo sarebbe il primo voto.'}</small></div>` : ''}
     ${e.user && !e.mine ? `<div class="still"><p class="sf-small">È ancora così? ${cloud ? (R.still[id] || 0) : e.g + 2 + ok} ${(cloud ? (R.still[id] || 0) : 3) === 1 ? 'persona conferma' : 'persone confermano'}.${cloud ? '' : ' ' + ES('is-mini', 'numero di esempio')}</p><button class="sf-btn ${ok ? 'sf-btn--primary' : ''}" id="ok"><i class="ti ti-check" aria-hidden="true"></i>${ok ? 'Confermato' : 'C’è ancora'}</button><button class="sf-btn sf-btn--ghost" id="gone">Finito</button></div>` : ''}
     <div class="sf-sheet__actions">${isFinite(e.e) && fakeN(e) ? `<span class="fake-n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}</span>${ES('is-mini', 'presenze di esempio')}` : ''}
       <button class="sf-btn" id="share"><i class="ti ti-share-3" aria-hidden="true"></i>Invita</button><span style="flex:1"></span>
@@ -519,9 +529,13 @@ function open(id, move = true) {
     <div class="actbar">${isFinite(e.e) ? `<button class="sf-going ${on ? 'is-on' : ''}" id="go"><i class="ti ti-walk" aria-hidden="true"></i>${on ? 'Ci vai' : 'Ci vado'}${count(e) ? ` <b>${count(e)}</b>${es(e)}` : ''}</button>` : isPlace(e) && e.pk !== 'memoria' ? `<button class="sf-going ${pvotes[id] > 0 ? 'is-on' : ''}" id="pvq" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button>` : ''}<a class="sf-btn sf-btn--primary" href="${gmaps(e)}" target="_blank" rel="noopener"><i class="ti ti-route" aria-hidden="true"></i>Portami lì</a></div>`, same);
   $('x').onclick = close;
   document.querySelectorAll('.sf-sheet [data-near]').forEach(b => { b.onclick = () => { const t = byId(b.dataset.near); if (!t) return; showDay(t); open(t.id); }; });
-  if ($('pv')) $('pv').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const v = +b.dataset.v;
-    pvotes[id] === v ? delete pvotes[id] : pvotes[id] = v; store.set('pvotes', pvotes); open(id, false); toast(pvotes[id] > 0 ? 'Segnato: vale la visita.' : pvotes[id] < 0 ? 'Segnato: si può saltare.' : 'Voto tolto.'); };
-  if ($('pvq')) $('pvq').onclick = () => { pvotes[id] > 0 ? delete pvotes[id] : pvotes[id] = 1; store.set('pvotes', pvotes); open(id, false); toast(pvotes[id] > 0 ? 'Segnato: vale la visita.' : 'Voto tolto.'); };
+  const votePl = v => { const cur = pvotes[id] || 0, nv = cur === v ? 0 : v;
+    if (cloud && cloud.votePlace) { const o = (R.pv[id] ||= { up: 0, dn: 0 }); if (cur > 0) o.up--; if (cur < 0) o.dn--; if (nv > 0) o.up++; if (nv < 0) o.dn++;
+      /* se il voto non arriva, torna com'era */
+      cloud.votePlace(id, nv).then(sync, err => { if (nv > 0) o.up--; if (nv < 0) o.dn--; if (cur > 0) o.up++; if (cur < 0) o.dn++; cur ? pvotes[id] = cur : delete pvotes[id]; store.set('pvotes', pvotes); if (selected === id && $('pv')) open(id, false); return fail(err); }); }
+    nv ? pvotes[id] = nv : delete pvotes[id]; store.set('pvotes', pvotes); open(id, false); toast(nv > 0 ? 'Segnato: vale la visita.' : nv < 0 ? 'Segnato: si può saltare.' : 'Voto tolto.'); };
+  if ($('pv')) $('pv').onclick = ev => { const b = ev.target.closest('button'); if (b) votePl(+b.dataset.v); };
+  if ($('pvq')) $('pvq').onclick = () => votePl(1);
   if ($('hb')) $('hb').onclick = () => { byHash(hash(e)); close(true); if (!wide.matches) setView('list'); };
   $('cpA').onclick = () => { const t = e.a ? e.p + ', ' + e.a : e.ll[1] + ', ' + e.ll[0];
     (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => toast('Indirizzo copiato.'), () => toast('Copia non riuscita: ' + t)); };
@@ -530,8 +544,8 @@ function open(id, move = true) {
   if ($('ok')) $('ok').onclick = () => { if (needNick()) return; still = ok ? still.filter(x => x !== id) : still.concat(id); store.set('still', still);
     if (cloud) { R.still[id] = Math.max(0, (R.still[id] || 0) + (ok ? -1 : 1)); cloud.still(id, !ok).then(sync, fail); } open(id, false); };
   if ($('gone')) $('gone').onclick = () => { if (needNick()) return; if (cloud) cloud.still(id, false).then(sync, fail); toast('Grazie della segnalazione!'); };
-  if ($('rep')) $('rep').onclick = () => toast('Segnalazione ricevuta. Grazie!');
-  if ($('del')) $('del').onclick = () => { if (cloud) { R.pins = R.pins.filter(x => x.id !== id); cloud.delPin(id).then(sync, fail); } else { mine = mine.filter(x => x.id !== id); store.set('pins', mine); } close(); toast('Pin staccato.'); };
+  if ($('rep')) $('rep').onclick = () => openReport(e);
+  if ($('del')) $('del').onclick = () => { if (cloud) { R.pins = R.pins.filter(x => x.id !== id); cloud.delPin(id, e.photo || null).then(sync, fail); } else { mine = mine.filter(x => x.id !== id); store.set('pins', mine); } close(); toast('Pin staccato.'); };
   $('share').onclick = () => {
     const url = shareUrl(e), t = `${e.t}\n${isFinite(e.e) ? span(e) + ', ' : ''}${e.p}${e.a && e.a !== e.p ? ' (' + e.a + ')' : ''}\nCi vediamo lì?`;
     const copy = () => (navigator.clipboard?.writeText(t + '\n' + (url || gmaps(e))) ?? Promise.reject()).then(() => toast(url ? 'Invito copiato, con il link alla scheda: incollalo in chat.' : 'Invito copiato: incollalo in chat.'), () => toast('Copia non riuscita su questo dispositivo.'));
@@ -547,6 +561,29 @@ function open(id, move = true) {
 }
 function close(stay) { const b = back; back = null; selected = null; sheet(''); line(null);
   if (b && stay !== true && !wide.matches) { setView(b.v); $('panel').scrollTop = b.y; } else render(); }
+
+/* ---------- segnala: un motivo, due parole se servono. Parte davvero solo nella versione condivisa ---------- */
+function openReport(e) {
+  const why = ['Non c’è più o è finito', 'Giorno, ora o posto sbagliati', 'Non è vero', 'Offensivo o fuori luogo']; let pick = -1;
+  sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Torna alla scheda"><i class="ti ti-x" aria-hidden="true"></i></button>
+  <form class="sf-form" id="rf" novalidate>
+    <h2 class="sf-title">Segnala</h2>
+    <p class="sf-small mf-lead">«${esc(e.t)}». Cosa non va?</p>
+    <div class="durs" id="rw" role="group" aria-label="Motivo">${why.map((w, i) => `<button type="button" data-i="${i}">${w}</button>`).join('')}</div>
+    <span class="sf-err" id="rErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scegli un motivo.</span>
+    <label class="sf-field"><span>Due parole in più</span><textarea class="sf-input" id="rb" maxlength="300" placeholder="Facoltativo"></textarea></label>
+    <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-flag" aria-hidden="true"></i>Manda la segnalazione</button>
+    ${cloud && cloud.report ? '' : '<p class="sf-small">In questa anteprima la segnalazione non parte: funziona nella versione condivisa.</p>'}
+  </form>`);
+  const backTo = () => { if (byId(e.id)) open(e.id, false); else close(); };
+  $('x').onclick = backTo;
+  $('rw').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; pick = +b.dataset.i; [...$('rw').children].forEach(x => x.classList.toggle('is-on', x === b)); $('rErr').hidden = true; };
+  $('rf').onsubmit = ev => { ev.preventDefault(); if (pick < 0) { $('rErr').hidden = false; return; }
+    const body = (why[pick] + ($('rb').value.trim() ? ': ' + $('rb').value.trim() : '')).slice(0, 500);
+    if (cloud && cloud.report) cloud.report(String(e.id).slice(0, 80), body).then(() => toast('Segnalazione inviata. Grazie!'), err => { console.warn(err); toast('Non riesco a mandarla adesso: riprova tra poco.'); });
+    else toast('Anteprima: la segnalazione non è stata inviata.');
+    backTo(); };
+}
 
 /* ---------- legenda: come si legge la mappa ---------- */
 function openLegend() {
@@ -577,7 +614,7 @@ $('leg').onclick = ev => { ev.stopPropagation(); openLegend(); };
 function row(e) {
   return `<button class="row c-${e.c} ${e.id === selected ? 'is-sel' : ''}" data-id="${esc(e.id)}">
     ${isPlace(e) ? stamp(e, 'in-row') : `<span class="sq ${e.user ? 'is-user' : ''} ${e.ph ? 'has-ph' : ''}">${e.user && e.k ? `<span class="pin-k c-${e.k}"></span>` : ''}${e.ph ? `<img src="${esc(e.ph)}" alt="">` : sym(e)}</span>`}
-    <span><h3>${esc(e.t)}${e.demo ? ES('is-card') : ''}</h3><div class="sf-meta">${isPlace(e) ? (pvotes[e.id] > 0 ? '<b class="liked-t">Per te vale la visita</b> · ' : '') + esc([e.wn || (e.st ? (e.pk === 'leggende' ? 'Con una leggenda' : 'Con una storia') : ''), e.tag].filter(Boolean).join(' · ')) : esc(isFinite(e.e) ? span(e) : 'Sempre') + (hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : '')}</div><div class="sf-meta addr"><i class="ti ti-map-pin" aria-hidden="true"></i><span>${esc(e.a || e.p)}${e.ll ? ` <em class="km">· ${kmShort(e.ll)}</em>` : ''}</span></div></span>
+    <span><h3>${esc(e.t)}${e.demo ? ES('is-card') : ''}</h3><div class="sf-meta">${isPlace(e) ? (likeT(e) ? '<b class="liked-t">' + esc(likeT(e)) + '</b> · ' : '') + esc([e.wn || (e.st ? (e.pk === 'leggende' ? 'Con una leggenda' : 'Con una storia') : ''), e.tag].filter(Boolean).join(' · ')) : esc(isFinite(e.e) ? span(e) : 'Sempre') + (hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : '')}</div><div class="sf-meta addr"><i class="ti ti-map-pin" aria-hidden="true"></i><span>${esc(e.a || e.p)}${e.ll ? ` <em class="km">· ${kmShort(e.ll)}</em>` : ''}</span></div></span>
     <span class="r">${price(e)}${kid(e)}${isLive(e) ? `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>${left(e) <= 30 ? '-' + left(e) + "'" : 'Live'}</span>` : ''}${isFinite(e.e) && count(e) ? `<span class="n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : ''}</span></button>`;
 }
 let toolsX = 0;
@@ -774,12 +811,12 @@ $('placeOk').onclick = () => {
     <div class="sf-field"><div class="sf-filters" id="nc" role="group" aria-label="Che cos’è">${chips.map(([k, c]) => `<button type="button" class="sf-chip c-${k} ${k === draft.cat ? 'is-on' : ''}" data-c="${k}">${csym(k)}${k === 'poi' ? 'Posto' : c.n}</button>`).join('')}</div></div>
     <div class="sf-field"><span>Quando?</span><div class="durs" id="ns">${STARTS.map(([n], i) => `<button type="button" data-i="${i}" class="${i === draft.start ? 'is-on' : ''}">${n}</button>`).join('')}</div></div>
     <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-pin" aria-hidden="true"></i>Attacca sulla mappa</button>
-    <details class="more" id="nmore"><summary><i class="ti ti-plus" aria-hidden="true"></i><span>Altro, se vuoi: via, durata, hashtag${cloud ? '' : ', foto'}</span><small id="nsum"></small></summary>
+    <details class="more" id="nmore"><summary><i class="ti ti-plus" aria-hidden="true"></i><span>Altro, se vuoi: via, durata, hashtag${cloud && !cloud.addPhoto ? '' : ', foto'}</span><small id="nsum"></small></summary>
       <label class="sf-field"><span>Dove: posto e via</span><input class="sf-input" id="np" maxlength="60" placeholder="Es. Parco Moretti, via Mentana"><span class="sf-help">Il punto sulla mappa l’hai già scelto.</span></label>
       <div class="sf-field"><span>Quanto resta attaccato</span><div class="durs" id="nd">${DURS.map(([n, d]) => `<button type="button" data-d="${d}" class="${d === draft.dur ? 'is-on' : ''}">${n}</button>`).join('')}</div><span class="sf-help">Alla scadenza il pin si stacca da solo.</span></div>
       <label class="sf-field"><span>Hashtag</span><input class="sf-input" id="nh" maxlength="20" placeholder="Es. acustico" autocapitalize="none"></label>
       <label class="sf-field"><span>Dettagli</span><textarea class="sf-input" id="nx" maxlength="200" placeholder="Due righe in più"></textarea></label>
-      ${cloud ? '' : `<div class="sf-field"><span>Foto</span><div class="phbox" id="phBox"></div><span class="sf-help">Si vede sul pin, in elenco e nella scheda.</span></div>`}
+      ${cloud && !cloud.addPhoto ? '' : `<div class="sf-field"><span>Foto</span><div class="phbox" id="phBox"></div><span class="sf-help">Si vede sul pin, in elenco e nella scheda${cloud ? ', a tutti' : ''}.</span></div>`}
       <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-pin" aria-hidden="true"></i>Attacca sulla mappa</button>
     </details>
   </form>`);
@@ -797,9 +834,10 @@ $('placeOk').onclick = () => {
     box.querySelectorAll('[data-ph]').forEach(inp => { inp.onchange = () => { const f = inp.files?.[0]; if (!f) return;
       if (!/^image\//.test(f.type)) return toast('Scegli una foto.');
       const u = URL.createObjectURL(f), im = new Image();
-      im.onload = () => { const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
-        cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-        URL.revokeObjectURL(u); try { draft.ph = cv.toDataURL('image/jpeg', 0.72); } catch { draft.ph = null; toast('Non riesco a leggere questa foto.'); } phDraw(); };
+      im.onload = () => { const shot = (side, q) => { const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+          cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', q); };
+        try { draft.ph = null; for (const [side, q] of [[900, 0.72], [900, 0.55], [720, 0.55], [600, 0.5]]) { const d = shot(side, q); if (!draft.ph || d.length < draft.ph.length) draft.ph = d; if (d.length * 0.75 < 480e3) break; } } catch { draft.ph = null; toast('Non riesco a leggere questa foto.'); }
+        URL.revokeObjectURL(u); phDraw(); };
       im.onerror = () => { URL.revokeObjectURL(u); toast('Non riesco a leggere questa foto.'); };
       im.src = u; }; }); };
   phDraw();
@@ -810,7 +848,10 @@ $('placeOk').onclick = () => {
     const e = { id: 'm' + Date.now(), c: 'utenti', k: draft.cat, user: 'tu', mine: true, t, s, e: endOf(s, draft.dur), p: $('np').value.trim() || 'Punto sulla mappa',
       tag: draft.cat === 'poi' ? 'Posto' : CATS[draft.cat].n, ll: [+draft.at.lng.toFixed(5), +draft.at.lat.toFixed(5)], d: $('nx').value.trim() || 'Segnalato da @' + me() + '.', g: 0, h: slug($('nh').value) ? '#' + slug($('nh').value) : '', ...(draft.ph ? { ph: draft.ph } : {}) };
     if (cloud) { R.pins.push(e);
-      cloud.nick(me()).then(() => cloud.addPin({ tag: e.h || null, kind: draft.cat, title: t, descr: $('nx')?.value.trim() || e.d, place: e.p, lat: e.ll[1], lon: e.ll[0], starts_at: new Date(e.s).toISOString(), ends_at: new Date(isFinite(e.e) ? e.e : e.s + 7 * 24 * H).toISOString() }))
+      const rowC = { tag: e.h || null, kind: draft.cat, title: t, descr: $('nx')?.value.trim() || e.d, place: e.p, lat: e.ll[1], lon: e.ll[0], starts_at: new Date(e.s).toISOString(), ends_at: new Date(isFinite(e.e) ? e.e : e.s + 7 * 24 * H).toISOString() }, shot = draft.ph;
+      /* la foto sale per prima: se non ci riesce il pin si attacca lo stesso, senza foto, e lo diciamo */
+      cloud.nick(me()).then(() => shot && cloud.addPhoto ? cloud.addPhoto(shot).catch(err => { console.warn(err); delete e.ph; toast('Pin attaccato senza foto: non sono riuscito a caricarla.'); return null; }) : null)
+        .then(path => cloud.addPin(path ? { ...rowC, photo: path } : rowC))
         .then(r => { e.id = r.id; if (selected && String(selected).startsWith('m')) selected = r.id; return sync(); }, fail);
     } else { mine.push(e); store.set('pins', mine);
       /* se la memoria del dispositivo è piena la foto non entra: il pin resta, senza foto */
