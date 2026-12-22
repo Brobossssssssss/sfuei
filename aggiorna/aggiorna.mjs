@@ -137,6 +137,7 @@ function converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste) {
     luogo: v.venue ? { nome: entita(v.venue), indirizzo: entita(v.address || ''), citta: entita(v.city || '') } : null, url: ev.url }); return []; };
   if (!t || !ev.id || !/^https:\/\//.test(ev.url || '')) return [];
   if (!Number.isFinite(s0)) return dubbio('orario non leggibile');
+  if (fonte.modo === 'sagra') return sagra(ev, fonte, luoghi, dubbio, t, s0, e0, v);
   if (ev.all_day) return dubbio('tutto il giorno, senza orario');
   const r = categoria(ev, fonte, nonPreviste);
   if (r.salta) return [];
@@ -164,6 +165,58 @@ function converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste) {
     : `Dal calendario di ${fonte.nome}. Programma e dettagli sul sito della fonte.`;
   return repliche.map(([s, e, f], i) => ({ id: `a-${fonte.chiave}-${ev.id}${i ? '-' + (i + 1) : ''}`, c: r.c || 'cultura', t: t + (r.dopo_titolo || ''), s, e, p: l.p, ll: [lon, lat], d, g: 0, a: l.a,
     tag: r.tag, f, demo: false, price: pr, kids, eta: anni, src1: { n: fonte.nome, u: ev.url }, own: false, auto: true }));
+}
+
+/* ---------- sagre (fonti con "modo": "sagra") ----------
+   Una sagra dura più giorni e la fonte mette orari di comodo (dalle 8 alle 23:30): diventa UNA riga per tutta la durata,
+   con f:'t' (l'app non mostra l'orario e non la dà per "in corso") e il genere "Sagra". Il punto sulla mappa è quello della fonte,
+   se cade in regione; se manca, vale una voce di luoghi.json con lo stesso nome, altrimenti la sagra va tra quelle da controllare. */
+function sagra(ev, fonte, luoghi, dubbio, t, s0, e0, v) {
+  const num = x => { const n = parseFloat(x); return Number.isFinite(n) ? n : NaN; };
+  let lat = num(v.geo_lat ?? v.lat), lon = num(v.geo_lng ?? v.geo_lon ?? v.lng ?? v.lon);
+  const paese = entita(v.city || '').trim(), via = entita(v.address || '').replace(/,?\s*Italia$/i, '').trim();
+  let p = entita(v.venue || '').replace(/\s*\([A-Z]{2}\)\s*$/, '').trim() || paese, a = via && paese && !norma(via).includes(norma(paese)) ? `${via}, ${paese}` : via || paese || p;
+  const noto = luogo(ev, {}, luoghi);
+  if (noto) { [lon, lat] = noto.ll; p = noto.p; a = noto.a; }
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return dubbio('la fonte non dà il punto sulla mappa');
+  if (!(lat >= REGIONE.lat[0] && lat <= REGIONE.lat[1] && lon >= REGIONE.lon[0] && lon <= REGIONE.lon[1])) return dubbio('fuori regione');
+  if (!p || !a) return dubbio('la fonte non indica il luogo');
+  if (!(e0 > s0)) e0 = s0 + 12 * ORA;
+  if (e0 - s0 > 20 * GIORNO) return dubbio('dura più di venti giorni');
+  const r = fonte.predefinito || {};
+  t = t.replace(/\(([A-Za-z]{2})\)/g, (m, x) => `(${x.toUpperCase()})`);            // la sigla della provincia resta maiuscola
+  return [{ id: `a-${fonte.chiave}-${ev.id}`, c: r.c || 'cibo', t, s: s0, e: e0, p, ll: [lon, lat], d: `Dal calendario di ${fonte.nome}. Giorni, orari e programma sul sito della fonte.`, g: 0, a,
+    tag: r.tag || 'Sagra', f: 't', sagra: true, demo: false, kids: false, src1: { n: fonte.nome, u: ev.url }, own: false, auto: true }];
+}
+
+/* ---------- raccolte (fonti con "tipo": "raccolta") ----------
+   Siti che non rispondono ai server ma solo a un browser di casa: una volta ogni tanto si leggono a mano e si salva qui accanto un file di testo,
+   una riga per evento:  indirizzo^titolo^organizzatore^lat,lon^categorie^primo giorno^ultimo giorno^ora^comune^luogo^prezzo^pubblico
+   (giorni AAAAMMGG; ultimo giorno vuoto se è lo stesso; prezzo "f" = gratis, "p:testo" = a pagamento). Qui niente rete: il programma
+   toglie da solo ciò che è finito. Con l'ora e un giorno solo l'evento ha il suo orario; altrimenti f:'t', cioè "orari sul sito". */
+const GENERI = [[/mercatin/i, 'feste', 'Mercatino'], [/presep/i, 'feste', 'Presepe'], [/fiaccolat|lucciolat/i, 'feste', 'Fiaccolata'], [/pignar|fal[oò]\b|fogher|panevin|pan e vin|femenate|cabossa/i, 'feste', 'Falò dell’Epifania'],
+  [/befan|epifani|pechtra/i, 'feste', 'Epifania'], [/capodanno|fine anno/i, 'feste', 'Capodanno'], [/visit[ae] guidat/i, 'cultura', 'Visita guidata'], [/concert|coral|\bcoro\b|\bbanda\b|sinfonic|nativitas/i, 'musica', 'Concerto']];
+async function leggiRaccolta(fonte, cfg) {
+  let txt; try { txt = await readFile(path.join(QUI, fonte.file), 'utf8'); } catch { return { letti: 0, eventi: [] }; }
+  const giorno = (g, h = 0, m = 0) => /^\d{8}$/.test(g) ? +new Date(+g.slice(0, 4), g.slice(4, 6) - 1, +g.slice(6), h, m) : NaN;
+  const fuori = []; let letti = 0;
+  for (const riga of txt.split('\n')) {
+    if (!riga.trim() || riga.startsWith('#')) continue;
+    letti++;
+    const [slug, tit, org, punto, cat = '', g1, g2, ora, comune, posto, costo, pubblico = ''] = riga.split('^').map(x => x.trim());
+    const [lat, lon] = (punto || '').split(',').map(Number), o = /^(\d\d):(\d\d)$/.exec(ora || '');
+    if (!slug || !tit || !comune || !posto || !(lat >= REGIONE.lat[0] && lat <= REGIONE.lat[1] && lon >= REGIONE.lon[0] && lon <= REGIONE.lon[1])) continue;
+    const piu = g2 && g2 !== g1;
+    let s = o ? giorno(g1, +o[1], +o[2]) : giorno(g1, 9), e = piu ? giorno(g2, 23) : o ? s + cfg.durata_minuti.predefinita * MIN : giorno(g1, 23);
+    if (!Number.isFinite(s) || !(e > s)) continue;
+    const t = tit.charAt(0).toUpperCase() + tit.slice(1), [, c, tag] = GENERI.find(([re]) => re.test(t)) || [0, 'feste', 'Festa tradizionale'];
+    const kids = /famigli|bambin/i.test(pubblico) || (cat.includes('F') && /babbo natale|befana|bambin|favol|laborator|caccia al tesoro/i.test(t));
+    fuori.push({ id: `a-${fonte.chiave}-${slug}`, c, t, s, e, p: posto, ll: [lon, lat], g: 0,
+      d: `Dal calendario eventi di ${fonte.nome}${org ? '. Organizza: ' + org : ''}. ${piu || !o ? 'Giorni, orari' : 'Programma'} e dettagli sul sito della fonte.`,
+      a: norma(posto).includes(norma(comune)) ? posto : `${posto}, ${comune}`, tag, f: piu || !o ? 't' : 'o', demo: false,
+      price: costo === 'f' ? ['f'] : costo?.startsWith('p:') ? ['p', costo.slice(2).trim()] : undefined, kids, src1: { n: fonte.nome, u: fonte.sito + slug }, own: false, auto: true });
+  }
+  return { letti, eventi: fuori, del: (/^#\s*letto:\s*(\S+)/m.exec(txt) || [])[1] };
 }
 
 /* ---------- ERT FVG: elenco delle serate del circuito (/wp-json/ertbot/v1/events) ----------
@@ -208,7 +261,7 @@ async function aMano() {
   catch (err) { console.log('data.js non letto, niente confronto con gli eventi a mano:', err.message); return []; }
 }
 const metri = (a, b) => { const k = Math.PI / 180, x = (a[0] - b[0]) * k * Math.cos((a[1] + b[1]) / 2 * k), y = (a[1] - b[1]) * k; return Math.hypot(x, y) * 6371000; };
-const doppione = (e, mano) => mano.some(m => (m.src1?.u === e.src1.u && Math.abs(m.s - e.s) < 12 * ORA) || (Math.abs(m.s - e.s) <= 20 * MIN && metri(m.ll, e.ll) < 300));
+const doppione = (e, mano) => mano.some(m => (m.src1?.u === e.src1.u && (e.f === 't' || Math.abs(m.s - e.s) < 12 * ORA)) || (e.f !== 't' && Math.abs(m.s - e.s) <= 20 * MIN && metri(m.ll, e.ll) < 300));
 
 /* ---------- giro ---------- */
 const cfg = await leggi(path.join(QUI, 'fonti.json'));
@@ -226,11 +279,12 @@ for (const fonte of cfg.fonti) {
     if (!primo && !DA) await pausa(1500); primo = false;
     let pronti;
     if (fonte.tipo === 'ertbot') { const x = await leggiErt(fonte, cfg, luoghi, dubbi, nonPreviste); st.letti = x.letti; pronti = x.eventi; }
+    else if (fonte.tipo === 'raccolta') { const x = await leggiRaccolta(fonte, cfg); st.letti = x.letti; st.raccolta_del = x.del; pronti = x.eventi; }
     else { const grezzi = await scarica(fonte, cfg); st.letti = grezzi.length; pronti = grezzi.flatMap(ev => converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste)); }
     const visti = new Set();
     for (const e of pronti) {
       if (e.e <= ADESSO || e.s > ADESSO + cfg.giorni * GIORNO || visti.has(e.id)) continue;
-      if (eventi.some(x => x.s === e.s && x.p === e.p)) continue;   // stessa sala alla stessa ora: la fonte ha pubblicato due volte lo stesso evento
+      if (eventi.some(x => x.s === e.s && x.p === e.p && (e.f !== 't' || norma(x.t) === norma(e.t)))) continue;   // stessa sala alla stessa ora: la fonte ha pubblicato due volte lo stesso evento
       visti.add(e.id);
       if (doppione(e, mano)) { st.gia_a_mano++; continue; }
       eventi.push(e); st.entrati++;

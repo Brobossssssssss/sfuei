@@ -190,6 +190,23 @@
           "tag": "Teatro"
         }
       }
+    },
+    {
+      "chiave": "sagrefvg",
+      "nome": "SagreFVG",
+      "api": "https://sagrefvg.it/wp-json/tribe/events/v1/events",
+      "modo": "sagra",
+      "predefinito": {
+        "c": "cibo",
+        "tag": "Sagra"
+      }
+    },
+    {
+      "chiave": "tfvg",
+      "nome": "Turismo FVG",
+      "tipo": "raccolta",
+      "file": "raccolte/turismofvg.txt",
+      "sito": "https://www.turismofvg.it/eventi/"
     }
   ]
 }

@@ -48,3 +48,9 @@ Funziona con i siti WordPress che usano The Events Calendar: l'indirizzo finisce
 ```
 node aggiorna/aggiorna.mjs --da aggiorna/prova --esci /tmp/prova --adesso 2026-12-23T05:07:00Z
 ```
+
+## Sagre e feste del territorio (dal 22 dicembre 2026)
+
+- **sagrefvg.it** (`"modo": "sagra"` in fonti.json): stesso calendario degli altri siti. Una sagra dura più giorni e la fonte mette orari di comodo, quindi diventa una riga sola per tutta la durata, con `f: "t"` (niente orario, niente "in corso"), `sagra: true` e genere "Sagra". Il punto sulla mappa è quello della fonte; se manca, la sagra finisce in da-controllare.json finché la sua sala non è in luoghi.json.
+- **turismofvg.it** (`"tipo": "raccolta"`): il sito non risponde ai server (né GitHub né altri), solo a un browser di casa. Si legge a mano circa una volta a settimana e si riscrive `raccolte/turismofvg.txt`, una riga per evento (il formato è spiegato in testa al file e in aggiorna.mjs). Il programma del mattino non fa rete per questa fonte: toglie soltanto ciò che è finito. In stato.json `raccolta_del` dice quando è stato letto l'ultima volta.
+

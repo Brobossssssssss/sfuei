@@ -18,7 +18,7 @@ for (const url of righe) {
       try {
         const j = JSON.parse(testo);
         if (j.namespaces) esito += 'WordPress, spazi: ' + j.namespaces.join(', ') + ' · tipi di contenuto con eventi: ' + Object.keys(j.routes || {}).filter(k => /event|spettacol|calend|program|appuntament|stagion/i.test(k) && !/\(\?P/.test(k)).slice(0, 12).join(' ');
-        else if (Array.isArray(j.events)) { const e = j.events[0] || {}; esito += `calendario tribe: total ${j.total}, pagine ${j.total_pages}; primo: ${corto(e.start_date + ' | ' + e.title + ' | sala ' + JSON.stringify(e.venue?.venue ?? e.venue) + ' ' + JSON.stringify(e.venue?.address ?? '') + ' | costo ' + JSON.stringify(e.cost), 300)}`; }
+        else if (Array.isArray(j.events)) { const e = j.events[0] || {}; esito += `calendario tribe: total ${j.total}, pagine ${j.total_pages}; primo: ${corto(e.start_date + ' → ' + e.end_date + ' | ' + e.title + ' | sala ' + JSON.stringify(e.venue) + ' | costo ' + JSON.stringify(e.cost), 1400)}`; }
         else if (Array.isArray(j)) esito += `elenco di ${j.length}; chiavi del primo: ${Object.keys(j[0] || {}).join(', ')}\n    primo: ${corto(JSON.stringify(j[0]), 700)}`;
         else esito += 'oggetto con chiavi: ' + Object.keys(j).join(', ') + '\n    ' + corto(JSON.stringify(j), 700);
       } catch { esito += 'JSON non leggibile: ' + corto(testo); }

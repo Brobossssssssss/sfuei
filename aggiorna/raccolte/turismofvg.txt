@@ -1,0 +1,64 @@
+# Feste tradizionali da https://www.turismofvg.it/eventi/feste-tradizionali (PromoTurismoFVG)
+# letto: 2026-12-22   finestra: 22 dicembre 2026 - 10 gennaio 2027   schede lette: 123
+# Il sito non risponde ai server: si legge a mano dal browser di casa, circa una volta a settimana.
+# Tenute solo le schede con punto sulla mappa, un solo comune e un luogo preciso (41 senza punto o con più comuni, una ventina con luogo generico tipo "centro città").
+# riga: indirizzo^titolo^organizzatore^lat,lon^categorie^primo giorno^ultimo giorno^ora^comune^luogo^prezzo^pubblico
+ingorgo-di-natale-511319^INGorgo di Natale^^45.74598,13.01638^METI^20261218^20261224^19:00^Latisana^Chiesa dei Santi Filippo e Giacomo Apostoli, via Tomadini 1, Gorgo di Latisana^^
+dicembre-goriziano-2026-mercatini-di-natale^Dicembre Goriziano 2026 - mercatini di Natale^Comune di Gorizia^45.94281,13.62523^TKI^20261219^20261224^^Gorizia^Portici di via Rastello, via Rastello 74^^
+natale-a-caneva-un-natale-da-favola^Natale a Caneva - Un Natale da Favola^Comune di Caneva^45.9936,12.46328^MTKF^20261223^^^Caneva^Piazza della Vittoria, Sarone^^
+a-piancavallo-arriva-babbo-natale^A Piancavallo arriva Babbo Natale^Pro Loco Piancavallo e Ortoteatro^46.1067,12.51694^TFP^20261224^^17:30^Piancavallo^Oratorio Don Raffin, Piazzale della Puppa^^Famiglie
+dicembre-goriziano-2026-animazione-babbo-natale-te-e-panettone^Dicembre Goriziano 2026 - animazione, Babbo Natale, tè e panettone^Comune di Gorizia^45.94423,13.62531^METI^20261224^^^Gorizia^Via Rastello, aree pedonali^^
+presepe-vivente-e-sacra-rappresentazione^Presepe Vivente e Sacra Rappresentazione^Associazione Sestante^45.84854,12.8161^STHFR^20261224^20261226^^Sesto al Reghena^Abbazia Benedettina di Santa Maria in Silvis^f^
+messa-dello-spadone-514463^Messa dello Spadone^Parrocchia dei Santi Ermagora e Fortunato di Aquileia^45.76957,13.37078^T^20261224^^22:00^Aquileia^Basilica di Santa Maria Assunta^^
+festa-della-vigilia-514692^Festa della Vigilia^^46.24158,13.15532^MSTIF^20261224^^^Artegna^Piazza Marnico^^
+vigilia-di-natale-a-flagogna^Vigilia di Natale a Flagogna^Associazione Forno Coop.vo e Latteria turnaria di Flagogna^46.20995,12.96067^TF^20261224^^16:30^Forgaria nel Friuli^Piazza Cedolini, Flagogna^^
+messa-di-natale-a-campone^Messa di Natale a Campone^Unione Speleologica Pordenonese CAI^46.25897,12.83028^T^20261224^^21:30^Tramonti di Sotto^Campone^^
+la-magia-del-natale-nativitas-fvg-2026^La Magia del Natale. Nativitas Fvg 2026^USCI Friuli Venezia Giulia APS^45.80653,13.07925^MT^20261226^^17:00^Palazzolo dello Stella^Chiesa Parrocchiale, via degli Artieri 54^^
+la-magia-del-natale-presepe-vivente-alla-kinderalm^La magia del Natale - Presepe vivente alla Kinderalm^Ugovizza in Fiore^46.50119,13.48406^ETIF^20261226^^10:00^Malborghetto Valbruna^Malga didattica Kinderalm^^
+concerto-di-natale-della-filarmonica-l-mattiussi-514694^Concerto di Natale della Filarmonica L. Mattiussi^^46.24195,13.15544^MTIF^20261226^^20:45^Artegna^Sala Teatro "Mons. Lavaroni", Piazza Marnico^^
+la-magia-del-natale-natale-a-pocenia-511973^La Magia del Natale. Natale a Pocenia^Comune di Pocenia^45.8358,13.09871^MT^20261227^^20:30^Pocenia^Chiesa di San Nicolò Vescovo^^
+dicembre-goriziano-2026-visita-guidata-lis^Dicembre Goriziano 2026 - visita guidata LIS^Comune di Gorizia^45.94198,13.62564^TIH^20261227^^10:00^Gorizia^Partenza da Piazza S. Antonio^^
+la-magia-del-natale-nativitas-fvg-2026-512202^La Magia del Natale. Nativitas Fvg 2026^USCI Friuli Venezia Giulia APS^45.76426,13.16696^MT^20261227^^17:00^Marano Lagunare^Chiesa Parrocchiale, via Sinodo^^
+aspettando-il-solstizio-di-inverno^Aspettando il Solstizio di inverno^^46.50575,13.30565^TIFPB^20261227^^18:00^Pontebba^Val Gleris^f^
+concerto-della-banda-del-santuario-di-pontebba-bilanci^Concerto della Banda del Santuario di Pontebba "BILANCI"^Banda del Santuario di Pontebba^46.50605,13.30389^MSTILFPA^20261227^^21:00^Pontebba^Teatro Italia^^
+dicembre-goriziano-2026-omaggio-all-architetto-antonio-lasciac^Dicembre Goriziano 2026 - omaggio all’architetto Antonio Lasciac^Comune di Gorizia^45.93793,13.62676^MTIH^20261228^^15:30^Gorizia^Piazza San Rocco^^
+fiaccolata-di-fine-anno-a-tarvisio-470282^Fiaccolata di Fine Anno a Tarvisio^Scuola Sci e Snowboard Tarvisio-Sella Nevea^46.50373,13.57026^TNF^20261230^^18:00^Tarvisio^Piste da sci, Campi Duca d'Aosta^^
+dicembre-goriziano-2026-aspettando-capodanno^Dicembre Goriziano 2026 - aspettando Capodanno^Comune di Gorizia^45.94557,13.6251^MTI^20261230^20261231^^Gorizia^Piazza Vittoria^^
+tradizionale-fiaccolata-di-fine-anno-474498^Tradizionale fiaccolata di fine anno^^46.49361,13.49054^TI^20261231^^18:00^Malborghetto Valbruna^Valbruna^^
+la-magia-del-natale-fiaccolata-e-spettacolo-pirotecnico^La magia del Natale: Fiaccolata e spettacolo pirotecnico^Scuola Sci Sappada e Comune di Sappada^46.56006,12.68441^TF^20261231^^19:15^Sappada^Pista Eiben - Col dei Mughi^^
+party-di-capodanno-2027^Party di Capodanno 2027^Associazione PRO Maniago^46.17117,12.70801^MTPA^20261231^^21:00^Maniago^Piazza Italia^^
+tradizionale-fiaccolata-del-monte-lussari-473765^Tradizionale Fiaccolata del Monte Lussari^US Camporosso^46.50662,13.53468^TKIN^20270101^^18:00^Tarvisio^Monte Lussari - Camporosso^^
+fiaccolata-della-befana-513612^Fiaccolata della Befana^Scuola Italiana Sci Tarvisio-Sella Nevea^46.38884,13.47404^TIF^20270103^^18:00^Sella Nevea^Sella Nevea^^
+natale-sinfonico^Natale Sinfonico^^46.27581,13.142^MTI^20270104^^20:30^Gemona del Friuli^Duomo di Santa Maria Assunta, via Bini 33^f^
+epifania-2027-tradizionale-rievocazione-della-pechtra-baba-2027^Epifania 2027: Tradizionale rievocazione della Pechtra Baba 2027^Pro loco il Tiglio Valcanale APS^46.50681,13.43911^TIFRP^20270105^^18:00^Malborghetto Valbruna^Piazza Palazzo Veneziano, Malborghetto^^
+la-magia-del-natale-lignano-natale-d-a-mare-pignarul-508446^La magia del Natale. Lignano Natale d'A...Mare - Pignarûl^Comune di Lignano Sabbiadoro^45.68656,13.14346^T^20270105^^18:00^Lignano Sabbiadoro^Ufficio spiaggia n. 7, Lungomare Trieste 9^^
+epifania-2027-panevin-grant-2027^Epifania 2027: Panevin Grant 2027^Pro Loco Castello di Caneva APS^45.95675,12.451^TP^20270105^^20:30^Caneva^Località Spinè di Fratta^^
+falo-dell-epifania-panevin-2027^Falò dell'Epifania - Panevin 2027^Associazione Pro Sacile^45.95835,12.51817^TP^20270105^^20:00^Sacile^Via Prati Santa Croce^^
+arrivo-della-befana-aprilia-marittima^Arrivo della Befana Aprilia Marittima^Comune di Latisana^45.69411,13.06705^TI^20270105^^16:30^Latisana^Piazzetta dell'Imbarcadero di Aprilia Marittima^^
+epifania-2027-la-femenate^Epifania 2027: La Femenate^Silent Alps^46.48636,13.01745^T^20270105^^^Arta Terme^Piano d'Arta^^
+pignarul-di-bressa^Pignarûl di Bressa^Comune di Campoformido^46.03555,13.14207^TI^20270105^^18:00^Campoformido^Area Festeggiamenti di Bressa, ex scuole, via Principe di Piemonte 91^^
+la-befana-cul-firal-28-edizione^La Befana cul firâl - 28° Edizione^Soccorso Alpino, Pro Loco Forni di Sopra, Gruppo IceMan^46.41823,12.5841^TI^20270105^^19:00^Forni di Sopra^Chiesa Parrocchiale di Cella^^
+natale-a-caneva-caccia-al-tesoro-tra-i-presepi^Natale a Caneva - Caccia al Tesoro tra i Presepi^Comune di Caneva^45.96752,12.43555^T^20270105^^14:00^Caneva^Piazza Carmine, Stevenà, e via Spinè, Fratta^f^
+la-magia-del-natale-natale-a-pocenia-511974^La Magia del Natale. Natale a Pocenia^Comune di Pocenia^45.83622,13.10056^ST^20270106^^16:00^Pocenia^Biblioteca di Pocenia, via Previelis 1^^
+spettacolo-piromusicale-la-magia-del-natale-513429^Spettacolo Piromusicale - La Magia del Natale^Comune di Grado^45.67796,13.38514^T^20270106^^18:00^Grado^Dal Porto Mandracchio ai Giardini Oransz, Largo San Grisogono^^
+41-foghera-a-latisanotta^41° Foghera a Latisanotta^Associazione "Chei De La Foghera"^45.78698,12.98695^TI^20270106^^17:00^Latisana^Area festeggiamenti di via della Libertà, Latisanotta^^
+epifania-in-taboga-513890^Epifania in Taboga^^46.2667,13.10999^MTI^20270106^^18:00^Gemona del Friuli^Area festeggiamenti, via Venuti 137^^
+lucciolata-di-beneficienza-per-l-epifania^Lucciolata di beneficienza per l'epifania^Comune di Corno di Rosazzo^45.99659,13.44033^TA^20270106^^17:00^Corno di Rosazzo^Piazza Divisione Julia^f^
+pignarul-di-basaldella-514764^Pignarûl di Basaldella^Gruppo Insieme - Basaldella^46.03223,13.21829^TI^20270106^^18:00^Campoformido^Via Julia 43, Basaldella^^
+la-giornata-del-tricolore^La giornata del Tricolore^Comune di Pordenone^45.95438,12.66011^TF^20270106^^^Pordenone^Partenza dalla Loggia del Municipio^^
+la-magia-del-natale-natale-a-pordenone-2026-la-befana-vien-giu-dal-campanile^La magia del Natale: Natale a Pordenone 2026 - la Befana vien giù dal Campanile^Comune di Pordenone^45.9543,12.66038^TF^20270106^^^Pordenone^Piazza San Marco^^
+montereale-valcellina-aspettando-natale^Montereale Valcellina - Aspettando Natale^Comune di Montereale Valcellina^46.15984,12.66288^TFP^20261205^20261230^^Montereale Valcellina^Palazzo Toffoli, via Verdi 22, e altri luoghi^f^
+natale-al-castello-visite-guidate^Natale al Castello - Visite guidate^Culture Arti e Saperi^45.6047,13.76592^TI^20261203^20261231^^Muggia^Castello di Muggia, Calle dei Lauri 7^^
+natale-a-barcis-513084^Natale a Barcis^Comune di Barcis e Ecomuseo Lis Aganis^46.19044,12.55651^STFP^20261205^20270105^^Barcis^Palazzo Centi, Piazza Lungolago^f^
+100a-epifania-friulana-a-tarcento^100a Epifania friulana a Tarcento^Associazione Pro Tarcento^46.22388,13.2068^TP^20270103^20270106^^Tarcento^Centro cittadino e Coja^f^
+winter-season-al-numero-uno-in-spiaggia-git-2026^WINTER SEASON al Numero Uno in Spiaggia GIT 2026^GIT Grado^45.67587,13.39074^MTI^20261218^20270106^^Grado^Bar Numero Uno, viale Regina Elena 2^^
+magico-natale-a-maniago-511255^Magico Natale a Maniago^Associazione PRO Maniago^46.17117,12.70801^MSTLPA^20261128^20270106^^Maniago^Piazza Italia^^
+dicembre-goriziano-2026-aspettando-l-epifania^Dicembre Goriziano 2026 - aspettando l'Epifania^Comune di Gorizia^45.92938,13.60075^TIF^20270105^20270106^^Gorizia^Chiesa di Campagnuzza, via Pola 20, e Piazza Vittoria^^
+cividale-christmas-tre-piazze-un-natale^Cividale Christmas - Tre piazze, un Natale^Comune di Cividale del Friuli^46.09306,13.42965^TKF^20261204^20270106^^Cividale del Friuli^Piazza Foro Giulio Cesare, Piazza Paolo Diacono e Piazza Duomo^^
+le-storie-dell-isola-la-magia-del-natale^Le Storie dell'Isola - La Magia del Natale^Comune di Grado^45.67543,13.38662^T^20261223^20270106^17:30^Grado^Piazze del centro storico, Piazza Biagio Marin^^
+epifania-a-cornino-514723^Epifania a Cornino^Associazione Per Cornino^46.22546,13.01826^MTIF^20270105^20270106^^Forgaria nel Friuli^Via Napoleonica 27, Cornino^f^
+giro-presepi-2026-5-ed-presepi-in-borgo-a-strassoldo^Giro presepi 2026: 5° Ed. Presepi in Borgo a Strassoldo^Parrocchia San Nicolò di Strassoldo^45.86234,13.32194^TF^20261206^20270110^^Cervignano del Friuli^Vie del centro di Strassoldo^^
+giro-presepi-2026-rassegna-presepi-in-castello^Giro Presepi 2026: Rassegna Presepi in Castello^Associazione Pro Castello^45.98157,12.44896^TA^20261213^20270110^^Caneva^Castello di Caneva, Chiesa Santa Lucia^^
+la-magia-del-natale-la-nativita-dalla-tradizione-all-arte-presepi^La magia del Natale: La Natività dalla Tradizione...all'Arte - presepi^Associazione Culturale “Vivi il Museo” APS^46.15997,13.01134^TI^20261208^20270117^^San Daniele del Friuli^Chiesa di S. Maria della Fratta^f^
+giro-presepi-in-fvg-presepe-in-duomo^Giro Presepi in FVG - Presepe in Duomo^Parrocchia Santi Giovanni e Paolo^45.6043,13.76746^T^20261208^20270120^^Muggia^Duomo di Muggia, Piazza Marconi^^
+natale-a-caneva-presepe-parrocchiale-chiesa-fiaschetti^Natale a Caneva - Presepe Parrocchiale Chiesa Fiaschetti^Comune di Caneva^45.98339,12.4751^T^20261225^20270124^^Caneva^Dietro la Chiesa dell’Annunciazione e del SS. Redentore, Fiaschetti^^
