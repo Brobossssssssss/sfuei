@@ -1552,17 +1552,17 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 /* ============ fine v31 · preferiti ============ */
 /* ============ v32 · PIÙ MARCHIO ============ */
 /* Scelta di Roberto (22/12/2026, "Sì, tutta così"): muro lilla dappertutto, carattere Londrina su comandi e titoli,
-   etichette acide con la puntina, adesivi col bordo bianco, carta del muro coi disegni del marchio, motto in vista.
+   etichette acide con la puntina, adesivi col bordo bianco, motto in vista. I disegni sul muro sono stati tolti il 22/12 alle 21:17 (non piacevano).
    Si rimette in fondo ad app.css con strumenti/css32.py (dopo css30.py e css31.py). */
 @font-face{font-family:"Londrina Solid";src:url(font/londrina-solid.woff2) format("woff2");font-display:swap;size-adjust:108%}
 :root:root{--font-block:"Londrina Solid","Sfuei Block","Schibsted Grotesk",system-ui,sans-serif;
   --foglio-paper:#EEE5DA;--foglio-built:#E2D6C8;--foglio-water:#9DB3F2;
   --wall:#CBBFE6;--board:#CBBFE6;--paper:#F7F1EA;--paper-dim:#E9DFD4;--fold:#DAD0C2;--field:#FDF9F5;--nav:#221C2D;--tape:#F4EEE4;
-  --muro:url(icon/muro.svg);--fustella:#FFFDF8}
+  --fustella:#FFFDF8}
 :root:root .tabs{--nav:#221C2D}
 
-/* un muro solo: elenco, profilo, colonna del PC e apertura hanno la stessa carta della mappa */
-:root:root .panel,:root:root #side,:root:root .intro{background-color:var(--wall);background-image:var(--muro),var(--grain);background-size:300px 300px,auto}
+/* un muro solo: elenco, profilo, colonna del PC e apertura hanno lo stesso lilla della mappa, senza disegni */
+:root:root .panel,:root:root #side,:root:root .intro{background-color:var(--wall);background-image:var(--grain);background-size:auto}
 :root:root #app.on-board header{background-color:var(--wall)}
 :root:root .row::after{background:linear-gradient(135deg,var(--fold) 50%,var(--wall) 50%)}
 
@@ -1607,9 +1607,6 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root:root .intro.is-short{place-items:center}
 :root:root .intro.is-short .intro-in{margin-top:-6vh}
 :root:root .intro.is-out{opacity:0;transform:translateY(-104%) rotate(-4deg)}
-/* la carta del muro scorre piano dietro a tutto */
-:root:root .intro::before{content:"";display:block;position:fixed;inset:-300px;background:var(--muro) 0 0/300px 300px;pointer-events:none;animation:muro-va 50s linear infinite}
-@keyframes muro-va{to{transform:translate(300px,-300px)}}
 :root:root .intro-in{gap:14px}
 :root:root .intro-logo{position:relative}
 :root:root .brand-big{gap:6px}

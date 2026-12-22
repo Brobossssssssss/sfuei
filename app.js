@@ -377,9 +377,6 @@ map.on('load', () => {
     map.addSource('sheet', { type: 'geojson', data: E.sheet });
     map.addLayer({ id: 'edge-in', type: 'line', source: 'sheet', paint: { 'line-color': PAL.ink, 'line-width': 2.5 } }, 'edge-acid');
     map.addLayer({ id: 'edge-wall', type: 'fill', source: 'edge', paint: { 'fill-color': PAL.wall, 'fill-translate': [SH * 2, SH * 2], 'fill-antialias': false } });
-    // v32: la carta del muro (icon/muro.svg, i disegni del marchio tono su tono) anche attorno alla regione
-    { const im = new Image(); im.onload = () => { try { const S = 600, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'); c.fillStyle = PAL.wall; c.fillRect(0, 0, S, S); c.drawImage(im, 0, 0, S, S);
-      if (!map.hasImage('muro')) map.addImage('muro', c.getImageData(0, 0, S, S), { pixelRatio: 2 }); if (map.getLayer('edge-wall')) map.setPaintProperty('edge-wall', 'fill-pattern', 'muro'); } catch (e) {} }; im.src = 'icon/muro.svg'; }
     map.addLayer({ id: 'edge-out', type: 'line', source: 'sheet', paint: { 'line-color': PAL.ink, 'line-width': 1.5, 'line-translate': [SH * 2, SH * 2] } });
     E.tapes.forEach(([lo, la, rot]) => { const el = document.createElement('div'); el.className = 'tape-m'; el.innerHTML = `<span style="transform:rotate(${rot}deg)"></span>`;
       new maplibregl.Marker({ element: el, anchor: 'center', offset: [6, 6] }).setLngLat([lo, la]).addTo(map); });
