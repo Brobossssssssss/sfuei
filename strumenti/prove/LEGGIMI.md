@@ -7,6 +7,8 @@ node strumenti/prove/bacheca-due-persone.js   # collegamento: soprannome, ci vad
 node strumenti/prove/scheda-evento.js         # dalle schermate: soprannome, "Ci vado", messaggio in bacheca
 node strumenti/prove/attacca.js               # dalle schermate: attacca un pin e una nota
 node strumenti/prove/link-diretti.js          # link #id di eventi a mano e del mattino
+node strumenti/prove/attacca-modulo.js        # modulo Attacca con e senza "Altro, se vuoi"
+node strumenti/prove/voti-segnala-foto.js     # voto a un posto, Segnala, foto sul pin
 ```
 
 Sono scritti per il container di lavoro: Chrome in /usr/bin/google-chrome, proxy da HTTPS_PROXY, icone Tabler servite da una copia locale in /tmp/t/tabler (da `npm pack @tabler/icons-webfont@3.19.0`). Altrove vanno adattate le prime righe.
