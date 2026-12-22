@@ -25,7 +25,7 @@ const SF = (() => {
     ...P('p', 'e6 e10 e11 e17'), ...P('p', 'e7', 'platea 25 €, galleria 22 €'), ...P('p', 'e8', '20 €, ridotto 17 €'), ...P('p', 'e9', '18 €, ridotto 16 €'),
     ...P('p', 'e15 e24', '7 €, biglietto solo online'), ...P('p', 'e18', '7 €, più l’ingresso al museo'), ...P('p', 'e27', '7 €, ingresso al museo gratuito'), ...P('f', 'e14'), ...P('f', 'e16', 'fino a esaurimento dei posti'),
     ...P('f', 'e28 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48 e49 e50 e51 e52 e53 e54 e55 fl28 fl33 fl34 fl35'), ...P('p', 'e29', '6 €, gratis sotto i 14 anni'), ...P('p', 'e56 e57 e58 e59 pl26 pl27 pl28 pl29 pl30 pl31 pl33 pl34 pl35 pl36 pl37', 'compreso nel biglietto del museo'), ...P('p', 'e60', '8 €, prenotazione obbligatoria'), ...P('p', 'e67 sy27 sy28 sy29'), ...P('p', 'e69', '22 €, ridotto 18 €'), ...P('p', 'e70', 'platea 25 €, galleria 21 €'), ...P('p', 'e71', 'da 16 € a 22 €'), ...P('p', 'e72 e73', '6 €, quattro ingressi 20 €'), ...P('p', 'e74', '5 €'), ...P('p', 'e75', '17 €, ridotto 14 €'),
-    ...P('p', 'e77 e82', '25 €, ridotto 22 €'), ...P('p', 'e78', 'platea 25 €, galleria 18 €'), ...P('p', 'e79 e83', '23 €, ridotto 20 €'), ...P('p', 'e80 e112', '20 €, ridotto 17 €'), ...P('p', 'e81 e91', '17 €, ridotto 14 €'), ...P('p', 'e84', 'platea 25 €, galleria 22 €'), ...P('p', 'e85', '17 €, ridotto 15 €'), ...P('p', 'e86 e111', '18 €, ridotto 15 €'), ...P('p', 'e87 e95', '20 €, ridotto 18 €'), ...P('p', 'e88 e90', '18 €, ridotto 16 €'), ...P('p', 'e89 e92', '15 €, ridotto 12 €'), ...P('p', 'e93', '6 €, quattro ingressi 20 €'), ...P('p', 'e94', '24 €, ridotto 20 €'), ...P('p', 'e96 e97', 'da 16 € a 22 €'), ...P('p', 'e98 e101 e102 e103 e104 e105 e106 e117'), ...P('p', 'e99 e100', '6 €, prenotazione obbligatoria'), ...P('p', 'e107 e108 e109', '8 €, ridotto 5 €'), ...P('p', 'e110 e122', '5 €'), ...P('f', 'e116 e118', 'fino a esaurimento dei posti'), ...P('f', 'e119 e120 e121') };
+    ...P('p', 'e77 e82', '25 €, ridotto 22 €'), ...P('p', 'e78', 'platea 25 €, galleria 18 €'), ...P('p', 'e79 e83', '23 €, ridotto 20 €'), ...P('p', 'e80 e112', '20 €, ridotto 17 €'), ...P('p', 'e81 e91', '17 €, ridotto 14 €'), ...P('p', 'e84', 'platea 25 €, galleria 22 €'), ...P('p', 'e85', '17 €, ridotto 15 €'), ...P('p', 'e86 e111', '18 €, ridotto 15 €'), ...P('p', 'e87 e95', '20 €, ridotto 18 €'), ...P('p', 'e88 e90', '18 €, ridotto 16 €'), ...P('p', 'e89 e92', '15 €, ridotto 12 €'), ...P('p', 'e93', '6 €, quattro ingressi 20 €'), ...P('p', 'e94', '24 €, ridotto 20 €'), ...P('p', 'e96 e97', 'da 16 € a 22 €'), ...P('p', 'e98 e101 e102 e103 e104 e105 e106 e117'), ...P('p', 'e99 e100', '6 €, prenotazione obbligatoria'), ...P('p', 'e107 e108 e109', '8 €, ridotto 5 €'), ...P('p', 'e110 e122', '5 €'), ...P('f', 'e116 e118', 'fino a esaurimento dei posti'), ...P('f', 'e119 e120 e121'), ...P('p', 'e115', '6 €, quattro ingressi 20 €') };
   // Eventi ritrovati anche su una seconda fonte.
   const S2 = (n, u, ids) => Object.fromEntries(ids.split(' ').map(id => [id, { n, u }]));
   const SRC2 = { ...S2('Teatro Nuovo Giovanni da Udine', 'https://www.teatroudine.it/', 'r6 r49'), ...S2('mentelocale.it', 'https://www.mentelocale.it/trieste/140244-notre-dame-de-paris.htm', 'r8 r15 r30 r48'),
@@ -33,7 +33,8 @@ const SF = (() => {
     ...S2('SiViaggia', 'https://siviaggia.it/notizie/natale-friuli-venezia-giulia-2026/610780/', 'r24 r46 r47 r50 s19 s20 s21 s22 s23 t19 t20 t21 t22 t23 f21 f22 f23'), ...S2('FriulEventi', 'https://www.friuleventi.it/concerti-friuli-venezia-giulia', 'r4 r43 r44 r45'),
     ...S2('ERT FVG', 'https://ertfvg.it/calendario/', 'r32'), ...S2('ERT FVG', 'https://ertfvg.it/spettacoli/toren/', 'e6'),
     ...S2('Euritmica', 'https://www.euritmica.it/eventi/neri-per-caso-natale-per-caso/', 'e4'), ...S2('Euritmica', 'https://www.euritmica.it/eventi/fvg-orchestra-concerto-di-capodanno/', 'e5'),
-    ...S2('Il Tacco di Bacco', 'https://iltaccodibacco.it/friuliveneziagiulia/concerti/', 'e11') };
+    ...S2('Il Tacco di Bacco', 'https://iltaccodibacco.it/friuliveneziagiulia/concerti/', 'e11'),
+    ...S2('ERT FVG', 'https://ertfvg.it/spettacoli/fantasie-in-aria/', 'e115') };
   // Fonte principale per riga (eventi aggiunti il 19/12 dai siti di chi li organizza o li ospita).
   const S1 = (n, u, ids) => Object.fromEntries(ids.split(' ').map(id => [id, { n, u }]));
   const SRC1 = { ...S1('Teatro Pasolini, Cervignano', 'https://www.teatropasolini.it/eventi/', 'e1 e2 e3 e4 e5'),
@@ -116,6 +117,9 @@ const SF = (() => {
     ...S1('Ortoteatro', 'https://www.ortoteatro.it/evento/ad-azzano-decimo-ullalla-il-principe-ranocchio-compagnia-amaltheatro-a-teatro-anchio/', 'e122') };
   // Adatti ai bambini secondo la fonte (rassegne per famiglie, età indicata, museo della scienza).
   const KIDS = new Set('e28 e29 e30 e31 e32 e33 e34 e36 e37 e38 e39 e40 e42 e44 e45 e46 e49 e51 e52 e54 e55 e56 e57 e58 e59 e72 e73 e74 pl26 pl27 pl28 pl29 pl30 pl31 pl33 pl34 pl35 pl36 pl37 fl28 fl33 fl34 fl35 e93 e99 e100 e110 e115 e119 e120 e122'.split(' '));
+  // Età indicata dalla fonte, solo dove la scrive: '3+' = dai 3 anni, '1-3' = da 1 a 3 anni.
+  const A = (eta, ids) => Object.fromEntries(ids.split(' ').map(id => [id, eta]));
+  const ETA = { ...A('3+', 'e30 e33 e73 e74 e110 e122'), ...A('4+', 'e115'), ...A('5+', 'e29 e34 e38 e42 e72 e93 e119'), ...A('6+', 'e40 e49'), ...A('1-3', 'e99 e100') };
   const OWN = { r43: 1, r44: 1, r45: 1, r48: 1, r49: 1, r46: 1, r47: 1, r50: 1 };   // presi solo dalla seconda fonte
   const rows = [
 
@@ -252,7 +256,7 @@ const SF = (() => {
     ['u3', 'utenti', 'Grigliata aperta a tutti', now - 30 * M, now + 4 * H, 'Parco del Cormor, Udine', 46.0830, 13.2030, 'Portate qualcosa da mettere sulla griglia, la carbonella c’è.', 24, 'gio.friul', 'Via Cormor Alto, Udine', 'Cibo', U, 'cibo'],
     ['u4', 'utenti', 'Festa in casa dello studente', now + 4 * H, now + 9 * H, 'Viale Ungheria, Udine', 46.0590, 13.2420, 'Porta da bere. Musica fino a tardi, vicini avvisati.', 61, 'ele.uniud', 'Viale Ungheria, Udine', 'Festa', U, 'feste']
   ];
-  const EVENTS = rows.map(([id, c, t, s, e, p, la, lo, d, g, user, a, tag, f, k]) => ({ id, c, t, s, e, p, ll: [lo, la], d, g: g || CROWD[id] || 0, user, a, tag, f, k, demo: !!user, price: PRICE[id], kids: KIDS.has(id), src1: SRC1[id], src2: SRC2[id], own: !!(OWN[id] || /^[stf]\d/.test(id)) }));
+  const EVENTS = rows.map(([id, c, t, s, e, p, la, lo, d, g, user, a, tag, f, k]) => ({ id, c, t, s, e, p, ll: [lo, la], d, g: g || CROWD[id] || 0, user, a, tag, f, k, demo: !!user, price: PRICE[id], kids: KIDS.has(id), eta: ETA[id], src1: SRC1[id], src2: SRC2[id], own: !!(OWN[id] || /^[stf]\d/.test(id)) }));
   const NOTES = {
     u1: [['marta.ud', 'Siamo in nove, basta uno e si gioca.']],
     u2: [['luca_ts', 'Adesso fanno i Beatles.']]
