@@ -120,6 +120,8 @@ const star = e => e.c === 'musica' || e.c === 'cultura';
 const roadKm = ll => dist(ll) * 1.3;
 const trip = e => { const k = roadKm(e.ll); if (k < 1.5) return 'circa ' + Math.max(2, Math.round(k * 12)) + ' min a piedi';
   const m = Math.round((k / (k > 25 ? 65 : 40)) * 60 / 5) * 5 || 5; return 'circa ' + (m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min') + ' in auto'; };
+/* il link alla scheda esiste solo sul sito vero, aperto a tutta pagina: dentro un riquadro (anteprima) l'indirizzo non si può passare */
+const shareUrl = e => { let top = false; try { top = window.top === window.self; } catch (err) {} return top && location.protocol.startsWith('http') && !e.user ? location.origin + location.pathname + '#' + encodeURIComponent(e.id) : ''; };
 const gmaps = e => 'https://www.google.com/maps/dir/?api=1&destination=' + e.ll[1] + ',' + e.ll[0];
 const osm = e => 'https://www.openstreetmap.org/?mlat=' + e.ll[1] + '&mlon=' + e.ll[0] + '#map=17/' + e.ll[1] + '/' + e.ll[0];
 const PR = { f: ['gift', 'Gratis'], p: ['ticket', 'A pagamento'], s: ['ticket-off', 'Tutto esaurito'] };
@@ -136,7 +138,7 @@ const me = () => nick.trim() || 'tu';
 
 /* ---------- bacheca condivisa ---------- */
 const fail = err => { console.warn(err); toast(err?.status === 422 || /anonymous/i.test(err?.message || '') ? 'Accesso non ancora attivo: riprova tra poco.' : 'Non riesco a salvare: controlla la connessione.'); return sync(); };
-const needNick = () => { if (!cloud || nick.trim()) return false; close(); setView('me'); toast('Prima scegli un soprannome.'); setTimeout(() => $('nick')?.focus(), 50); return true; };
+const needNick = () => { if (!cloud || nick.trim()) return false; close(true); setView('me'); toast('Prima scegli un soprannome.'); setTimeout(() => $('nick')?.focus(), 50); return true; };
 async function sync() {
   if (!cloud) return;
   try {
@@ -357,7 +359,7 @@ map.on('click', ev => { addMenu(false);
   if ($('place').classList.contains('is-on')) return;
   const f = map.getLayer('poi-dots') && map.queryRenderedFeatures([[ev.point.x - 11, ev.point.y - 11], [ev.point.x + 11, ev.point.y + 11]], { layers: ['poi-dots'] })[0];
   if (f) return open(f.properties.id);
-  if (selected) close(); });
+  if (selected) close(true); });
 function focusOn(e) {
   const r = map.getContainer().getBoundingClientRect();
   const o = { center: e.ll, zoom: Math.max(map.getZoom(), 13.2), offset: wide.matches ? [Math.min(210, r.width / 4), 0] : [0, ((document.querySelector('header').getBoundingClientRect().bottom + (document.querySelector('.sf-sheet')?.getBoundingClientRect().top ?? r.height * 0.5)) / 2 + 14) - r.height / 2] };
@@ -366,7 +368,28 @@ function focusOn(e) {
 
 /* ---------- scheda evento ---------- */
 let full = false, fresh = null;
+/* ---------- cronologia: una scheda aperta è un passo indietro del telefono; eventi e posti hanno il loro indirizzo (#id) ---------- */
+let hOn = false, hBack = 0, hWant = null;   // nostro passo in cima · «indietro» nostri in arrivo · scheda che aspetta il suo passo
+let back = null;                            // da dove si è aperta la scheda su telefono: { v, y }
+const hBase = () => location.pathname + location.search;
+const hUrl = id => id ? '#' + encodeURIComponent(id) : hBase();
+/* arrivando da un link la scheda deve trovare il suo foglietto sulla mappa: si va al giorno dell'evento */
+const showDay = e => { if (!isFinite(e.e) || visible().some(x => x.id === e.id)) return; const k = dayOff(Math.max(e.s, Date.now()) - 6 * H); when = k > 6 ? 'later' : Math.max(0, k); drawDays(); render(); };
+const linkId = () => { const e = selected && byId(selected); return e && !e.user ? e.id : null; };
+function hOpen(id) {
+  try { if (hBack) { hWant = { id }; return; }
+    if (hOn) history.replaceState({ sf: 1 }, '', hUrl(id)); else { history.pushState({ sf: 1 }, '', hUrl(id)); hOn = true; } } catch (err) { /* cronologia non disponibile: l'app va lo stesso */ }
+}
+function hClose() { hWant = null; if (!hOn) return; hOn = false; try { hBack++; history.back(); } catch (err) { hBack = 0; } }
+addEventListener('popstate', () => {
+  if (hBack) { hBack--; if (!hBack && hWant) { const w = hWant; hWant = null; hOpen(w.id); } return; }
+  const id = decodeURIComponent(location.hash.slice(1)), st = history.state && history.state.sf;
+  if (id && byId(id)) { if (!st) try { history.replaceState({ sf: 1 }, '', hUrl(id)); } catch (err) {} hOn = true; if (selected !== id) { if (!st) showDay(byId(id)); open(id); } return; }
+  hOn = !!st; if (hOn) return;
+  if ($('place').classList.contains('is-on')) placing(false); else if ($('sheetWrap').firstElementChild) close();
+});
 function sheet(html) {
+  html ? hOpen(linkId()) : hClose();
   const keep = html && document.querySelector('.sf-sheet') ? document.querySelector('.sf-sheet').scrollTop : 0; if (!html) full = false;
   $('sheetWrap').innerHTML = html ? `<div class="sf-sheet ${full ? 'is-full' : ''}"><button class="sf-sheet__grip" id="grip" aria-label="Allarga o riduci la scheda"></button>${html}</div>` : ''; $('dock').hidden = !!html;
   const el = document.querySelector('.sf-sheet'); if (!el) return;
@@ -382,8 +405,8 @@ let tt; function toast(t) { $('toast').textContent = t; $('toast').classList.add
 function open(id, move = true) {
   const e = byId(id); if (!e) return;
   closeMark();
+  if (!wide.matches && view !== 'map') { back = { v: view, y: $('panel').scrollTop }; setView('map', false); } else if (!selected) back = null;
   selected = id;
-  if (!wide.matches && view !== 'map') setView('map', false);
   render();
   const live = isLive(e), on = going.includes(id), ok = still.includes(id), ns = notes(id);
   sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
@@ -410,7 +433,7 @@ function open(id, move = true) {
       <small>${pvotes[id] ? 'Voto salvato su questo dispositivo. Quando la mappa sarà condivisa, i posti più votati saliranno in evidenza.' : 'Nessuno ha ancora votato questo posto: il tuo sarebbe il primo voto.'}</small></div>` : ''}
     ${e.user && !e.mine ? `<div class="still"><p class="sf-small">È ancora così? ${cloud ? (R.still[id] || 0) : e.g + 2 + ok} ${(cloud ? (R.still[id] || 0) : 3) === 1 ? 'persona conferma' : 'persone confermano'}.${cloud ? '' : ' ' + ES('is-mini', 'numero di esempio')}</p><button class="sf-btn ${ok ? 'sf-btn--primary' : ''}" id="ok"><i class="ti ti-check" aria-hidden="true"></i>${ok ? 'Confermato' : 'C’è ancora'}</button><button class="sf-btn sf-btn--ghost" id="gone">Finito</button></div>` : ''}
     <div class="sf-sheet__actions">${isFinite(e.e) && fakeN(e) ? `<span class="fake-n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}</span>${ES('is-mini', 'presenze di esempio')}` : ''}
-      <button class="sf-btn" id="share"><i class="ti ti-copy" aria-hidden="true"></i>Invita</button><span style="flex:1"></span>
+      <button class="sf-btn" id="share"><i class="ti ti-share-3" aria-hidden="true"></i>Invita</button><span style="flex:1"></span>
       ${e.mine ? `<button class="sf-btn sf-btn--ghost sf-btn--danger" id="del"><i class="ti ti-trash" aria-hidden="true"></i>Stacca</button>` : `<button class="sf-iconbtn" id="rep" aria-label="Segnala" style="color:var(--danger)"><i class="ti ti-flag" aria-hidden="true"></i></button>`}</div>
     <div class="wall"><h3 class="sf-headline">Bacheca</h3>
       ${ns.length ? ns.map(n => `<div class="note"><b>@${esc(n.u)}</b>${n.demo ? ES('is-mini', 'messaggio di esempio') : ''}<p>${esc(n.t)}</p></div>`).join('') : `<p class="sf-small" style="color:var(--text-secondary);margin:0">Ancora nessun messaggio. Scrivi il primo.</p>`}
@@ -421,7 +444,7 @@ function open(id, move = true) {
   if ($('pv')) $('pv').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const v = +b.dataset.v;
     pvotes[id] === v ? delete pvotes[id] : pvotes[id] = v; store.set('pvotes', pvotes); open(id, false); toast(pvotes[id] > 0 ? 'Segnato: vale la visita.' : pvotes[id] < 0 ? 'Segnato: si può saltare.' : 'Voto tolto.'); };
   if ($('pvq')) $('pvq').onclick = () => { pvotes[id] > 0 ? delete pvotes[id] : pvotes[id] = 1; store.set('pvotes', pvotes); open(id, false); toast(pvotes[id] > 0 ? 'Segnato: vale la visita.' : 'Voto tolto.'); };
-  if ($('hb')) $('hb').onclick = () => { byHash(hash(e)); close(); if (!wide.matches) setView('list'); };
+  if ($('hb')) $('hb').onclick = () => { byHash(hash(e)); close(true); if (!wide.matches) setView('list'); };
   $('cpA').onclick = () => { const t = e.a ? e.p + ', ' + e.a : e.ll[1] + ', ' + e.ll[0];
     (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => toast('Indirizzo copiato.'), () => toast('Copia non riuscita: ' + t)); };
   if ($('go')) $('go').onclick = () => { if (needNick()) return; fresh = on ? null : id; setTimeout(() => { fresh = null; }, 600); going = on ? going.filter(x => x !== id) : going.concat(id); store.set('going', going);
@@ -432,9 +455,11 @@ function open(id, move = true) {
   if ($('rep')) $('rep').onclick = () => toast('Segnalazione ricevuta. Grazie!');
   if ($('del')) $('del').onclick = () => { if (cloud) { R.pins = R.pins.filter(x => x.id !== id); cloud.delPin(id).then(sync, fail); } else { mine = mine.filter(x => x.id !== id); store.set('pins', mine); } close(); toast('Pin staccato.'); };
   $('share').onclick = () => {
-    const t = `${e.t} — ${span(e)}, ${e.p}${e.a ? ' (' + e.a + ')' : ''}. Ci vediamo lì? (da Sfuei)\n${gmaps(e)}`;
-    (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => toast('Invito copiato: incollalo in chat.'), () => toast('Copia non riuscita su questo dispositivo.'));
+    const url = shareUrl(e), t = `${e.t}\n${isFinite(e.e) ? span(e) + ', ' : ''}${e.p}${e.a && e.a !== e.p ? ' (' + e.a + ')' : ''}\nCi vediamo lì?`;
+    const copy = () => (navigator.clipboard?.writeText(t + '\n' + (url || gmaps(e))) ?? Promise.reject()).then(() => toast(url ? 'Invito copiato, con il link alla scheda: incollalo in chat.' : 'Invito copiato: incollalo in chat.'), () => toast('Copia non riuscita su questo dispositivo.'));
+    if (url && navigator.share) navigator.share({ title: e.t, text: t, url }).catch(err => { if (err && err.name !== 'AbortError') copy(); }); else copy();
   };
+
   $('say').onsubmit = ev => { ev.preventDefault(); const t = $('sayT').value.trim(); if (!t) return;
     if (needNick()) return;
     if (cloud) { (R.notes[id] ||= []).push({ u: me(), t }); cloud.say(id, t).then(sync, fail); } else { (myNotes[id] ||= []).push({ u: me(), t }); store.set('notes', myNotes); }
@@ -442,7 +467,8 @@ function open(id, move = true) {
   line(e);
   if (move) focusOn(e);
 }
-function close() { selected = null; sheet(''); line(null); render(); }
+function close(stay) { const b = back; back = null; selected = null; sheet(''); line(null);
+  if (b && stay !== true && !wide.matches) { setView(b.v); $('panel').scrollTop = b.y; } else render(); }
 
 /* ---------- legenda: come si legge la mappa ---------- */
 function openLegend() {
@@ -551,7 +577,7 @@ $('rail').onclick = ev => { const b = ev.target.closest('.mini'); if (b) open(b.
 
 function setView(v, redraw = true) {
   view = v;
-  if (redraw) { selected = null; sheet(''); line(null); render(); } else drawTabs();
+  if (redraw) { back = null; selected = null; sheet(''); line(null); render(); } else drawTabs();
 }
 function drawTabs() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('is-active', b.dataset.v === view || (wide.matches && view === 'map' && b.dataset.v === 'list')));
@@ -642,7 +668,8 @@ function markForm() {
 const STARTS = [['Adesso', () => Date.now()], ['Tra 1 ora', () => Date.now() + H], ['Stasera 21:00', () => Math.max(day(0, 21), Date.now())], ['Domani 18:00', () => day(1, 18)]];
 const DURS = [['1 ora', H], ['3 ore', 3 * H], ['Fino a mezzanotte', -1], ['2 giorni', 48 * H]];
 const endOf = (s, d) => { if (d !== -1) return s + d; const m = new Date(s); m.setHours(23, 59, 0, 0); return Math.max(+m, s + H); };
-const placing = on => { $('app').classList.toggle('is-placing', on); $('place').classList.toggle('is-on', on); $('place').classList.toggle('is-note', on && mode === 'note'); $('dock').hidden = on;
+const placing = on => { const was = $('place').classList.contains('is-on'); if (on && !was) hOpen(null); else if (!on && was && !$('sheetWrap').firstElementChild) hClose();
+  $('app').classList.toggle('is-placing', on); $('place').classList.toggle('is-on', on); $('place').classList.toggle('is-note', on && mode === 'note'); $('dock').hidden = on;
   $('placeT').textContent = mode === 'note' ? 'Sposta la mappa finché il puntino è dove hai visto la cosa.' : 'Sposta la mappa finché il pin è sul posto giusto.'; };
 const addMenu = on => { $('dock').classList.toggle('menu-open', on); $('addMenu').hidden = !on; $('add').setAttribute('aria-expanded', on); $('add').classList.toggle('is-open', on); };
 const startPlace = m => { mode = m; addMenu(false); closeMark(); selected = null; sheet(''); line(null); if (view !== 'map' && !wide.matches) setView('map'); render(); placing(true); };
@@ -741,6 +768,11 @@ function addLive(rows) {
   return n;
 }
 if (location.protocol.startsWith('http')) fetch('eventi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(rows => { if (addLive(rows) && !document.activeElement?.matches?.('input,textarea')) render(); }).catch(() => {});
+/* aperta da un link a una scheda: si va al suo giorno e la si apre */
+(() => { let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) {} if (!id) return;
+  try { history.replaceState(null, '', hBase()); } catch (err) {}
+  const e = byId(id); if (!e) { setTimeout(() => toast('Questo evento non c’è più: forse è già finito.'), 900); return; }
+  showDay(e); $('intro').hidden = true; map.once('load', () => open(id)); })();
 $('add').classList.add('is-hello'); setTimeout(() => $('add').classList.remove('is-hello'), 2600);
 map.once('load', () => { drawPins(visible()); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
 setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);
