@@ -1,5 +1,5 @@
 {
- "quando": "2026-12-22T20:39:12.538Z",
+ "quando": "2026-12-22T21:12:00.708Z",
  "fonti": {
   "pasolini": {
    "letti": 20,
@@ -25,10 +25,21 @@
    "letti": 127,
    "entrati": 17,
    "gia_a_mano": 25
+  },
+  "sagrefvg": {
+   "letti": 0,
+   "entrati": 0,
+   "gia_a_mano": 0
+  },
+  "tfvg": {
+   "letti": 59,
+   "entrati": 59,
+   "gia_a_mano": 0,
+   "raccolta_del": "2026-12-22"
   }
  },
  "fallimenti": {},
- "totale": 43,
+ "totale": 102,
  "da_controllare": 26,
  "categorie_non_previste": [
   "ortoteatro: Piancavallo"
