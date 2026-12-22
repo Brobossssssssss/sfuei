@@ -82,6 +82,15 @@ if 'name="color-scheme"' not in html:
 if "cssv('--map-water'" in (DST / 'app.js').read_text(encoding='utf-8') and '--map-water:#121C22' in (DST / 'style.css').read_text(encoding='utf-8'):
     html = once(r'</head>', '<style>:root{--map-water:#8FB6EF}</style>\n</head>', html)
     print('porta.py: aggiunto il rimedio per --map-water (mare scuro)')
+# Ogni script e foglio di stile locale prende in coda l'impronta del suo contenuto (app.js?v=1a2b3c4d): quando un file
+# cambia, cambia l'indirizzo, e il telefono non mescola un app.js nuovo con un carta.js vecchio rimasto in memoria.
+import hashlib
+def impronta(m):
+    f = DST / m.group(2)
+    if not f.is_file():
+        return m.group(0)
+    return f'{m.group(1)}="{m.group(2)}?v={hashlib.sha256(f.read_bytes()).hexdigest()[:8]}"'
+html = re.sub(r'\b(src|href)="([^":?#]+\.(?:js|css))"', impronta, html)
 (DST / 'index.html').write_text(html, encoding='utf-8')
 
 app = (DST / 'app.js').read_text(encoding='utf-8')

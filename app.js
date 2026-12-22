@@ -308,7 +308,7 @@ const pat = id => { const s = id === 'p-paper' ? 128 : 12, cv = document.createE
 /* la cartina illustrata: i segni disegnati a mano stanno in carta.js (SF_CARTA: nome → tracciato su una griglia). Qui si dice con che colore e quanto forte.
    r-… sono retini che si ripetono, gli altri sono disegnini singoli. Se carta.js manca la mappa resta senza segni ma funziona. */
 const CARTA = window.SF_CARTA || {};
-const MANO = { 'm-matita': ['r-matita', PAL.soft, .5], 'm-case': ['r-case', PAL.ink, .6], 'm-campi': ['r-campi', '#A08B55', .5], 'm-erba': ['r-erba', PAL.woodInk, .5], 'm-macchia': ['r-macchia', '#75803F', .65],
+const MANO = { 'm-tetti': ['r-tetti', PAL.soft, .5], 'm-case': ['r-case', PAL.ink, .6], 'm-campi': ['r-campi', '#A08B55', .5], 'm-erba': ['r-erba', PAL.woodInk, .5], 'm-macchia': ['r-macchia', '#75803F', .65],
   'm-vigna': ['r-vigna', '#99608A', .7], 'm-sabbia': ['r-sabbia', '#A08B55', .8], 'm-palude': ['r-palude', PAL.waterInk, .6], 'm-onde': ['r-onde', PAL.waterInk, .7], 'm-sassi': ['r-sassi', PAL.pale, .8],
   'm-cima1': ['cima1', PAL.soft, 1], 'm-cima2': ['cima2', PAL.soft, 1], 'm-cima3': ['cima3', PAL.soft, 1],
   'm-borgo1': ['borgo1', PAL.ink, 1], 'm-borgo2': ['borgo2', PAL.ink, 1], 'm-borgo3': ['borgo3', PAL.ink, 1], 'm-citta': ['citta', PAL.ink, 1] };
@@ -347,8 +347,8 @@ const style = {
     ...cover('wood', 'landcover', cls('wood'), PAL.wood, 'p-wood'),
     { id: 'wood-pen', type: 'line', source: 'o', 'source-layer': 'landcover', minzoom: 10.6, filter: cls('wood'), layout: { 'line-join': 'round' }, paint: { 'line-color': PAL.woodInk, 'line-width': W(10, 0.7, 14, 1.4), 'line-opacity': 0.5 } },
     ...cover('wet', 'landcover', cls('wetland'), '#CFE0D8', 'm-palude'),
-    /* i paesi: da lontano un tratteggio a matita, da vicino tante casette */
-    ...cover('built', 'landuse', cls('residential', 'industrial', 'commercial', 'retail', 'suburb', 'neighbourhood'), PAL.built, ['step', ['zoom'], 'm-matita', 11.4, 'm-case']),
+    /* i paesi: da lontano dei tettucci (quadratini messi a mano), da vicino tante casette. v36: prima c'era un tratteggio a matita, tolto perché le lineette erano troppe */
+    ...cover('built', 'landuse', cls('residential', 'industrial', 'commercial', 'retail', 'suburb', 'neighbourhood'), PAL.built, ['step', ['zoom'], 'm-tetti', 11.4, 'm-case']),
     ...cover('water', 'water', null, PAL.water, 'm-onde'),
     { id: 'coast', type: 'line', source: 'o', 'source-layer': 'water', paint: { 'line-color': PAL.waterInk, 'line-width': W(7, 0.6, 14, 1.6), 'line-opacity': 0.8 } },
     { id: 'river', type: 'line', source: 'o', 'source-layer': 'waterway', layout: { 'line-cap': 'round' }, paint: { 'line-color': PAL.waterInk, 'line-width': W(8, 0.7, 14, 4.5), 'line-opacity': 0.75 } },
@@ -380,7 +380,10 @@ const style = {
     label('hamlet', ['hamlet', 'suburb'], 12.5, 14, PAL.soft),
     label('village', ['village'], 10, W(10, 14, 14, 19), '#3B3833', 'Caveat', { ...CASE, 'icon-image': ['step', ['zoom'], borgo('m-borgo3', 'm-borgo2', 'm-borgo3'), 12.4, ''], 'icon-size': 0.6, 'icon-optional': true }),
     label('town', ['town'], 8, W(8, 13.5, 14, 21), PAL.ink, 'Londrina', { ...CASE, 'text-letter-spacing': 0.02, 'icon-image': ['step', ['zoom'], borgo('m-borgo1', 'm-borgo2', 'm-borgo3'), 11.2, ''], 'icon-size': W(8, 0.5, 11, 0.72) }),
-    label('city', ['city'], 6, W(6, 17, 14, 30), PAL.ink, 'Londrina', { ...CASE, 'text-letter-spacing': 0.02, 'icon-image': ['step', ['zoom'], 'm-citta', 11.2, ''], 'icon-size': W(6, 0.56, 11, 0.86) })
+    label('city', ['city'], 6, W(6, 17, 14, 30), PAL.ink, 'Londrina', { ...CASE, 'text-letter-spacing': 0.02,
+      /* v36: sotto lo zoom 9 «Gorizia» è spostato a destra di tre quarti di lettera: sta sul confine, e così esce intero sopra il bordo
+         invece di finire con la G sotto il timbro del sacrario di Oslavia. Da vicino torna centrato sotto le casette */
+      'text-offset': ['step', ['zoom'], ['match', ['get', 'name'], 'Gorizia', ['literal', [0.75, 0.02]], ['literal', [0, 0.02]]], 9, ['literal', [0, 0.02]]], 'icon-image': ['step', ['zoom'], 'm-citta', 11.2, ''], 'icon-size': W(6, 0.56, 11, 0.86) })
   ]
 };
 const map = new maplibregl.Map({ container: 'map', style, bounds: [[12.3, 45.55], [13.95, 46.67]], fitBoundsOptions: { padding: wide.matches ? { top: 40, bottom: 92, left: 40, right: 48 } : { top: Math.round(($('count')?.getBoundingClientRect().bottom || 196) + 4), bottom: Math.round(Math.min(205, innerHeight * .3)), left: 10, right: 16 } },
@@ -412,6 +415,12 @@ map.on('load', () => {
       const f = Math.pow(2, map.getZoom() - Math.floor(map.getZoom()));
       if (!map.hasImage('muro')) map.addImage('muro', c.getImageData(0, 0, S, S), { pixelRatio: 2 * f }); if (map.getLayer('edge-wall')) map.setPaintProperty('edge-wall', 'fill-pattern', 'muro'); } catch (e) {} }; im.src = 'icon/muro-puntini.svg'; }
     map.addLayer({ id: 'edge-out', type: 'line', source: 'sheet', paint: { 'line-color': PAL.ink, 'line-width': 1.5, 'line-translate': [SH * 2, SH * 2] } });
+    /* v36: i nomi di città e paesi stanno sopra il bordo del foglio, così un nome sul confine (Gorizia) si legge intero anche da lontano:
+       se serve passa sopra le strisce gialla e rosa e sopra il muro, come già fanno i nomi delle zone. Salgono solo i posti del Friuli
+       (E.dentro = il confine vero, fatto da strumenti/edge36.py): il foglio arriva 1 km oltre il confine e senza questo filtro
+       sul muro finirebbero anche Nova Gorica, Cordignano e gli altri paesi di là. Quelli non si disegnano più */
+    ['hamlet', 'village', 'town', 'city'].forEach(id => { if (!map.getLayer(id)) return;
+      map.setFilter(id, ['all', map.getFilter(id), ['within', E.dentro || E.sheet]]); map.moveLayer(id); });
     E.tapes.forEach(([lo, la, rot]) => { const el = document.createElement('div'); el.className = 'tape-m'; el.innerHTML = `<span style="transform:rotate(${rot}deg)"></span>`;
       new maplibregl.Marker({ element: el, anchor: 'center', offset: [6, 6] }).setLngLat([lo, la]).addTo(map); });
   }
