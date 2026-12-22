@@ -1,5 +1,5 @@
 {
- "quando": "2026-12-22T15:13:15.818Z",
+ "quando": "2026-12-22T17:04:32.095Z",
  "fonti": {
   "pasolini": {
    "letti": 20,
@@ -12,8 +12,8 @@
    "gia_a_mano": 4
   },
   "triestecultura": {
-   "letti": 13,
-   "entrati": 2,
+   "letti": 14,
+   "entrati": 3,
    "gia_a_mano": 10
   },
   "ortoteatro": {
@@ -23,8 +23,8 @@
   }
  },
  "fallimenti": {},
- "totale": 24,
- "da_controllare": 19,
+ "totale": 25,
+ "da_controllare": 17,
  "categorie_non_previste": [
   "ortoteatro: Piancavallo"
  ]
