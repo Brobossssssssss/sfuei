@@ -15,6 +15,13 @@ ridisegnati storti. Londrina Solid: Copyright 2011 The Londrina Solid Authors (h
 License 1.1: il testo è in fondo a questo file.
 Sfuei Block e Sfuei Penna (font/) sono disegnati per sfuei.
 
+Scritte della mappa (map/fonts.json): dal 22 dicembre 2026 i nomi di paesi, monti, acque e strade sono scritti con Caveat
+(Copyright 2014 The Caveat Project Authors, https://github.com/googlefonts/caveat) e quelli di città e cittadine con Londrina Solid,
+tutti e due con licenza SIL Open Font License 1.1 (testo in fondo). I pochi segni che a questi caratteri mancano vengono da Noto Sans
+(Copyright 2022 The Noto Project Authors, https://github.com/notofonts/latin-greek-cyrillic), stessa licenza.
+I disegni della cartina (carta.js: casette, cime, segni delle terre, disegni delle zone) sono fatti a mano apposta per sfuei.
+Le linee della mappa sono quelle di OpenStreetMap ripassate con un tratto che trema: si spostano al più di uno o due pixel.
+
 Il logotipo «Weaponized Boredom.» nella schermata di apertura è il marchio di chi ha fatto sfuei, usato col suo permesso:
 non fa parte del materiale libero.
 

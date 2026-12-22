@@ -1704,3 +1704,28 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
   :root:root #side .panel{padding-top:calc((var(--oh) - 4) * 1px)}
 }
 /* ============ fine v34 · la testata si ritira ============ */
+
+/* =====================================================================
+   v35 · CARTINA ILLUSTRATA E MURO A PUNTINI
+   Scelte di Roberto del 22/12/2026: mappa "3 · Cartina illustrata" (22:13) e carta del muro "2 · Puntini" (22:21).
+   La mappa si disegna in app.js (i segni stanno in carta.js). Qui: i disegni delle macrozone sopra i nomi e il retino sul muro.
+   Il retino è una piastrella (icon/muro-puntini.svg, 320 px) messa SOPRA la grana, su tutto ciò che è muro:
+   colonna, elenco, profilo, apertura e il fondo della testata che si ritira.
+   Niente icone o disegni sparsi sul muro: quelli Roberto li ha bocciati.
+   ===================================================================== */
+:root{--muro:url(icon/muro-puntini.svg)}
+:root:root .panel,:root:root #side,:root:root .intro{background-image:var(--muro),var(--grain);background-size:320px 320px,auto;background-position:0 0}
+@media (max-width:899px){
+  /* su telefono elenco e colonna si sovrappongono: il retino sta solo sull'elenco e sul fondo della testata */
+  :root:root #app.on-board #side{background-image:var(--grain);background-size:auto}
+  :root:root #app.on-board #side>header::before{background-image:var(--muro),var(--grain);background-size:320px 320px,auto;background-position:0 0}
+}
+@media (min-width:900px){
+  :root:root #side>header::before{background-image:var(--muro),var(--grain);background-size:320px 320px,auto;background-position:0 0}
+}
+/* i disegni delle macrozone: sopra il nome scritto a mano, leggeri, e non si toccano */
+.area-d{display:block;margin:0 auto -2px;width:48px;height:48px;opacity:.74;color:#151515}
+.area-d.is-sea{color:#234FB4}
+@media (max-width:899px){.area-d{width:36px;height:36px}}
+#map[data-z="6"] .area-d,#map[data-z="7"] .area-d{width:30px;height:30px}
+/* ============ fine v35 · cartina illustrata e muro a puntini ============ */

@@ -6,7 +6,8 @@ Uso:  python3 strumenti/porta.py [cartella del prototipo]
 Copia così come sono i file dell'app (li scrive il thread della grafica, data.js quello degli eventi)
 e genera index.html dal loro, aggiungendo ciò che serve solo al sito vero: titolo, anteprima per
 i link, icona per il telefono e i tre script config.js, cloud.js, live.js.
-Non tocca: config.js, cloud.js, live.js, site.webmanifest, map/, supabase/, aggiorna/, eventi.json.
+La mappa (map/t, map/f) la spacchetta dai pacchetti del prototipo con tessere.py.
+Non tocca: config.js, cloud.js, live.js, site.webmanifest, supabase/, aggiorna/, eventi.json.
 """
 import re, shutil, sys
 from pathlib import Path
@@ -20,6 +21,11 @@ TITLE = 'sfuei · la nostra mappa'
 DESCR = 'Concerti, teatro, mostre, feste e posti del Friuli Venezia Giulia su una mappa, attaccati dove succedono. Attacca anche il tuo.'
 
 html = (SRC / 'index.html').read_text(encoding='utf-8')
+
+# la mappa: dai pacchetti del prototipo ai file singoli che live.js serve
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tessere import spacchetta
+print('Mappa:', spacchetta(SRC, DST))
 
 # oltre all'elenco fisso, ogni script e foglio di stile locale che index.html carica (così un file nuovo non resta indietro)
 MINE = {'config.js', 'cloud.js', 'live.js'}

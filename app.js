@@ -61,7 +61,9 @@ const dayLabel = k => { const d = new Date(); d.setDate(d.getDate() + k); const 
 const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const dayOff = t => { const a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(t); b.setHours(0, 0, 0, 0); return Math.round((b - a) / (24 * H)); };
 const dayName = t => { const o = dayOff(t), d = new Date(t); return o === 0 ? 'Oggi' : o === 1 ? 'Domani' : GG[d.getDay()] + ' ' + d.getDate(); };
-const span = e => e.c === 'poi' && !isFinite(e.e) ? 'Sempre' : e.f === 't' ? dayName(e.s) + ' · orario da verificare' : e.f === 'o' ? dayName(e.s) + ' dalle ' + hm(e.s) : dayName(e.s) + ' ' + hm(e.s) + ' → ' + (dayOff(e.e) !== dayOff(e.s) && e.e - e.s > 12 * H ? dayName(e.e) + ' ' : '') + hm(e.e);
+/* l'ultimo giorno di un evento lungo: vicino si dice col giorno, lontano con la data */
+const dayFar = t => { const d = new Date(t); return dayOff(t) > 6 ? d.getDate() + ' ' + MESI[d.getMonth()] : dayName(t).toLowerCase(); };
+const span = e => e.c === 'poi' && !isFinite(e.e) ? 'Sempre' : e.f === 't' ? (dayOff(e.e) !== dayOff(e.s) ? (dayOff(e.s) <= 0 ? 'Fino a ' + dayFar(e.e) : dayName(e.s) + ' → ' + dayFar(e.e)) + ' · orari sul sito' : dayName(e.s) + ' · orario da verificare') : e.f === 'o' ? dayName(e.s) + ' dalle ' + hm(e.s) : dayName(e.s) + ' ' + hm(e.s) + ' → ' + (dayOff(e.e) !== dayOff(e.s) && e.e - e.s > 12 * H ? dayName(e.e) + ' ' : '') + hm(e.e);
 const isLive = e => isFinite(e.e) && e.f !== 't' && e.s <= Date.now() && e.e > Date.now();
 const left = e => Math.round((e.e - Date.now()) / M);
 const range = () => when === 'later' ? [day(7, 6), Infinity] : when === 'now' ? [Date.now(), Date.now() + 1] : when === 0 ? [Date.now(), day(1, 6)] : [day(when, 6), day(when + 1, 6)];
@@ -86,7 +88,8 @@ const ART = Object.fromEntries(Object.entries(window.SF_ART || {}).map(([k, [d, 
 const CSYM = { musica: 'nota', cultura: 'teatro', feste: 'bandierine', cibo: 'posate', sport: 'pallone', incontri: 'fumetti', poi: 'castello', utenti: 'puntina', note: 'foglietto' };
 const GSYM = { 'classica': 'pianoforte', 'pop sinfonico': 'pianoforte', 'concerto': 'chitarra', 'rock': 'chitarra', 'canzone d’autore': 'microfono', 'dj set': 'cuffie', 'elettronica': 'cuffie', 'funk': 'tamburo', 'jazz': 'tamburo', 'gospel': 'microfono',
   'mostra': 'tavolozza', 'arte digitale': 'tavolozza', 'teatro': 'teatro', 'teatro ragazzi': 'teatro', 'musical': 'teatro', 'stand-up': 'microfono', 'letteratura': 'libro', 'circo': 'tendone', 'visita': 'segnavia', 'cinema': 'cinema', 'film': 'cinema', 'danza': 'danza', 'balletto': 'danza', 'conferenza': 'leggio', 'incontro': 'leggio', 'lezione': 'leggio',
-  'per bambini': 'palloncino', 'scienza': 'atomo', 'folk': 'chitarra' };
+  'per bambini': 'palloncino', 'scienza': 'atomo', 'folk': 'chitarra',
+  'falò dell’epifania': 'fuoco', 'epifania': 'stella', 'fiaccolata': 'fiammella', 'presepe': 'presepe', 'mercatino': 'mercatino', 'capodanno': 'coriandoli', 'visita guidata': 'segnavia' };
 const TSYM = [[/planetari/i, 'pianeta'], [/presep/i, 'presepe'], [/krampus|toifl|perchten/i, 'diavolo'], [/albero/i, 'alberello'], [/mercatin|creattiv/i, 'mercatino'], [/lantern|advent|candel/i, 'candela'], [/pattin/i, 'pattino'], [/marcia|corsa|bavisela|camminata/i, 'passi'],
   [/aperitiv|vino|calic|brindisi/i, 'calice'], [/birr/i, 'birra'], [/trenino|treno/i, 'treno'], [/calcett|calcio|partita/i, 'pallone'], [/torneo|gara|trofeo/i, 'trofeo'], [/chitarr/i, 'chitarra'], [/concerto|live/i, 'nota']];
 /* famiglie dei posti: forma del timbro e colore del disegno */
@@ -104,7 +107,7 @@ const DD = window.SF_DOODLE || null;
 const ill = (k, cls = '') => { const v = DD && DD['ill:' + k]; return v ? `<svg class="ill ${cls}" viewBox="0 0 ${v[0]} ${v[1]}" aria-hidden="true"><path d="${v[2]}" fill="currentColor" fill-rule="evenodd"/></svg>` : ''; };
 const artOf = e => ART[e.art] || ART.panorama;
 const heart = (on, cls = '') => `<span class="hrt ${on ? 'is-on' : ''} ${cls}" aria-hidden="true">${ART.cuorepieno || ''}${ART.cuore || ''}</span>`;
-const symKey = e => isSagra(e) ? 'spiedo' : (!e.user && GSYM[(e.tag || '').toLowerCase()]) || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || CSYM[e.k || e.c] || 'nota';
+const symKey = e => isSagra(e) ? 'spiedo' : (!e.user && GSYM[(e.tag || '').toLowerCase().replace(/'/g, '’')]) || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || CSYM[e.k || e.c] || 'nota';
 const sym = e => e.c === 'poi' && !e.user ? artOf(e) : ART[symKey(e)] || ART.nota;
 const csym = k => ART[CSYM[k]] || ART.nota;
 const stamp = (e, cls = '', extra = '') => `<span class="stamp sh-${e.sh || 'tondo'} ${cls}" style="--pc:${e.col || '#151515'}">${artOf(e)}${extra}</span>`;
@@ -298,21 +301,33 @@ const cssv = (k, d) => getComputedStyle(document.documentElement).getPropertyVal
 const PAL = { paper: cssv('--foglio-paper', '#E9E2CE'), white: cssv('--foglio-white', '#FBF8EE'), ink: '#151515', soft: '#5E5A50', pale: '#9A9483', water: cssv('--foglio-water', '#8FB6EF'), waterInk: cssv('--foglio-water-ink', '#3F6FD8'), wood: cssv('--foglio-wood', '#D2E0B5'), woodInk: cssv('--foglio-wood-ink', '#3F9A63'), built: cssv('--foglio-built', '#DDD3B8'), rock: cssv('--foglio-rock', '#DAD5C5'), wall: cssv('--wall', '#B9C8E0'), acid: cssv('--acid', '#D4FF00'), hot: cssv('--hot', '#FF2E88') };
 const PAT = {
   'p-paper': (c, s) => { c.fillStyle = PAL.paper; c.fillRect(0, 0, s, s); for (let i = 0; i < 900; i++) { c.fillStyle = i % 3 ? 'rgba(60,50,20,.05)' : 'rgba(255,255,255,.16)'; c.fillRect(Math.random() * s, Math.random() * s, Math.random() < .2 ? 1.5 : .8, .8); } },
-  'p-wood': (c, s) => { c.fillStyle = PAL.woodInk; [[2, 2], [8, 8]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 1.15, 0, 7); c.fill(); }); },
-  'p-wet': (c, s) => { c.fillStyle = PAL.waterInk; [[3, 3], [9, 9]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 1, 0, 7); c.fill(); }); },
-  'p-water': (c, s) => { c.strokeStyle = PAL.waterInk; c.globalAlpha = .5; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 3); c.quadraticCurveTo(3, 1, 6, 3); c.quadraticCurveTo(9, 5, 12, 3); c.stroke(); c.beginPath(); c.moveTo(-6, 9); c.quadraticCurveTo(-3, 7, 0, 9); c.quadraticCurveTo(3, 11, 6, 9); c.quadraticCurveTo(9, 7, 12, 9); c.stroke(); },
-  'p-rock': (c, s) => { c.strokeStyle = PAL.pale; c.globalAlpha = .55; c.lineWidth = .8; [-12, -6, 0, 6, 12].forEach(o => { c.beginPath(); c.moveTo(o, 12); c.lineTo(o + 12, 0); c.stroke(); }); },
-  'p-built': (c, s) => { c.strokeStyle = PAL.soft; c.globalAlpha = .28; c.lineWidth = .7; [-8, -4, 0, 4, 8, 12].forEach(o => { c.beginPath(); c.moveTo(o, 0); c.lineTo(o + 12, 12); c.stroke(); }); }
+  'p-wood': (c, s) => { c.fillStyle = PAL.woodInk; [[2, 2], [8, 8]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 1.15, 0, 7); c.fill(); }); }
 };
 const pat = id => { const s = id === 'p-paper' ? 128 : 12, cv = document.createElement('canvas'); cv.width = cv.height = s * 2; const c = cv.getContext('2d'); c.scale(2, 2); PAT[id](c, s);
   return { width: s * 2, height: s * 2, data: new Uint8Array(c.getImageData(0, 0, s * 2, s * 2).data.buffer) }; };
+/* la cartina illustrata: i segni disegnati a mano stanno in carta.js (SF_CARTA: nome → tracciato su una griglia). Qui si dice con che colore e quanto forte.
+   r-… sono retini che si ripetono, gli altri sono disegnini singoli. Se carta.js manca la mappa resta senza segni ma funziona. */
+const CARTA = window.SF_CARTA || {};
+const MANO = { 'm-matita': ['r-matita', PAL.soft, .5], 'm-case': ['r-case', PAL.ink, .6], 'm-campi': ['r-campi', '#A08B55', .5], 'm-erba': ['r-erba', PAL.woodInk, .5], 'm-macchia': ['r-macchia', '#75803F', .65],
+  'm-vigna': ['r-vigna', '#99608A', .7], 'm-sabbia': ['r-sabbia', '#A08B55', .8], 'm-palude': ['r-palude', PAL.waterInk, .6], 'm-onde': ['r-onde', PAL.waterInk, .7], 'm-sassi': ['r-sassi', PAL.pale, .8],
+  'm-cima1': ['cima1', PAL.soft, 1], 'm-cima2': ['cima2', PAL.soft, 1], 'm-cima3': ['cima3', PAL.soft, 1],
+  'm-borgo1': ['borgo1', PAL.ink, 1], 'm-borgo2': ['borgo2', PAL.ink, 1], 'm-borgo3': ['borgo3', PAL.ink, 1], 'm-citta': ['citta', PAL.ink, 1] };
+const mano = id => { const [name, color, alpha] = MANO[id], a = CARTA[name]; if (!a) return null;
+  const w = Math.ceil(a.w), h = Math.ceil(a.h), cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2;
+  const c = cv.getContext('2d'); c.scale(2, 2); c.fillStyle = color; c.globalAlpha = alpha; c.fill(new Path2D(a.d), 'evenodd');
+  return { width: cv.width, height: cv.height, data: new Uint8Array(c.getImageData(0, 0, cv.width, cv.height).data.buffer) }; };
 const W = (a, b, c, d) => ['interpolate', ['exponential', 1.5], ['zoom'], a, b, c, d];
+const cls = (...a) => ['in', ['get', 'class'], ['literal', a]], sub = (...a) => ['in', ['get', 'subclass'], ['literal', a]];
 const road = (id, cls, color, w, minzoom = 6) => ({ id, type: 'line', source: 'o', 'source-layer': 'transportation', minzoom,
   filter: ['in', ['get', 'class'], ['literal', cls]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': w } });
-const label = (id, cls, minzoom, size, color, font = 'NotoSansBold') => ({ id, type: 'symbol', source: 'o', 'source-layer': 'place', minzoom,
-  filter: ['in', ['get', 'class'], ['literal', cls]],
-  layout: { 'text-field': ['get', 'name'], 'text-font': [font], 'text-size': size, 'text-transform': 'uppercase', 'text-letter-spacing': 0.12, 'text-max-width': 7, 'symbol-sort-key': ['get', 'rank'], 'text-padding': 6 },
-  paint: { 'text-color': color, 'text-halo-color': PAL.paper, 'text-halo-width': 1.8 } });
+const label = (id, kinds, minzoom, size, color, font = 'Caveat', more = {}) => ({ id, type: 'symbol', source: 'o', 'source-layer': 'place', minzoom,
+  filter: cls(...kinds),
+  layout: { 'text-field': ['get', 'name'], 'text-font': [font], 'text-size': size, 'text-max-width': 6.5, 'text-line-height': 0.95, 'symbol-sort-key': ['get', 'rank'], 'text-padding': 6, ...more },
+  paint: { 'text-color': color, 'text-halo-color': PAL.paper, 'text-halo-width': 1.7 } });
+/* il gruppetto di case sta sopra il nome; da vicino sparisce e restano le casette del retino */
+const CASE = { 'icon-anchor': 'bottom', 'text-anchor': 'top', 'text-offset': [0, 0.02] };
+const borgo = (a, b, c) => ['match', ['%', ['coalesce', ['get', 'rank'], 0], 3], 0, a, 1, b, c];
+const CIMA = ['match', ['%', ['coalesce', ['get', 'ele'], 0], 3], 0, 'm-cima1', 1, 'm-cima2', 'm-cima3'];
 const cover = (id, layer, filter, color, pattern) => [{ id, type: 'fill', source: 'o', 'source-layer': layer, ...(filter ? { filter } : {}), paint: { 'fill-color': color } }]
   .concat(pattern ? [{ id: id + '-retino', type: 'fill', source: 'o', 'source-layer': layer, ...(filter ? { filter } : {}), paint: { 'fill-pattern': pattern } }] : []);
 const style = {
@@ -321,11 +336,20 @@ const style = {
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · Timbri dei posti: <a href="https://lucide.dev/">Lucide</a>, <a href="https://tabler.io/icons">Tabler</a> · Confini: <a href="https://github.com/openpolis/geojson-italy">ISTAT, via openpolis</a> (CC BY 4.0)' } },
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': PAL.paper } },
-    ...cover('rock', 'landcover', ['in', ['get', 'class'], ['literal', ['rock', 'ice', 'sand']]], PAL.rock, 'p-rock'),
-    ...cover('wood', 'landcover', ['==', ['get', 'class'], 'wood'], PAL.wood, 'p-wood'),
-    ...cover('wet', 'landcover', ['==', ['get', 'class'], 'wetland'], '#CFE0D8', 'p-wet'),
-    ...cover('built', 'landuse', ['in', ['get', 'class'], ['literal', ['residential', 'industrial', 'commercial', 'retail', 'suburb', 'neighbourhood']]], PAL.built, 'p-built'),
-    ...cover('water', 'water', null, PAL.water, 'p-water'),
+    /* ogni terra col suo colore e il suo segno, dai dati veri (prati, landa, vigne e frutteti, roccia, sabbia, bosco, barena).
+       La pianura: dove non c'è altro ci sono campi, e i solchi stanno sulla carta stessa, così è tutta uguale */
+    { id: 'bg-campi', type: 'background', paint: { 'background-pattern': 'm-campi' } },
+    ...cover('erba', 'landcover', ['all', cls('grass'), ['!', sub('scrub', 'heath')]], '#E2E8C4', 'm-erba'),
+    ...cover('macchia', 'landcover', sub('scrub', 'heath'), '#E6E2BF', 'm-macchia'),
+    ...cover('vigna', 'landcover', sub('vineyard', 'orchard'), '#EDDDD8', 'm-vigna'),
+    ...cover('rock', 'landcover', cls('rock', 'ice'), PAL.rock, 'm-sassi'),
+    ...cover('sabbia', 'landcover', cls('sand'), '#F4E9C0', 'm-sabbia'),
+    ...cover('wood', 'landcover', cls('wood'), PAL.wood, 'p-wood'),
+    { id: 'wood-pen', type: 'line', source: 'o', 'source-layer': 'landcover', minzoom: 10.6, filter: cls('wood'), layout: { 'line-join': 'round' }, paint: { 'line-color': PAL.woodInk, 'line-width': W(10, 0.7, 14, 1.4), 'line-opacity': 0.5 } },
+    ...cover('wet', 'landcover', cls('wetland'), '#CFE0D8', 'm-palude'),
+    /* i paesi: da lontano un tratteggio a matita, da vicino tante casette */
+    ...cover('built', 'landuse', cls('residential', 'industrial', 'commercial', 'retail', 'suburb', 'neighbourhood'), PAL.built, ['step', ['zoom'], 'm-matita', 11.4, 'm-case']),
+    ...cover('water', 'water', null, PAL.water, 'm-onde'),
     { id: 'coast', type: 'line', source: 'o', 'source-layer': 'water', paint: { 'line-color': PAL.waterInk, 'line-width': W(7, 0.6, 14, 1.6), 'line-opacity': 0.8 } },
     { id: 'river', type: 'line', source: 'o', 'source-layer': 'waterway', layout: { 'line-cap': 'round' }, paint: { 'line-color': PAL.waterInk, 'line-width': W(8, 0.7, 14, 4.5), 'line-opacity': 0.75 } },
     { id: 'border', type: 'line', source: 'o', 'source-layer': 'boundary', filter: ['all', ['<=', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': PAL.soft, 'line-width': 1.3, 'line-dasharray': [5, 3, 1, 3] } },
@@ -335,23 +359,28 @@ const style = {
     road('tertiary-b', ['tertiary'], PAL.soft, W(9, 0.5, 14, 6.6), 9),
     road('secondary-b', ['secondary'], '#55524A', W(7, 0.5, 14, 8.6)),
     road('primary-b', ['primary', 'trunk'], '#2B2925', W(6, 0.8, 14, 10.6)),
-    road('motorway-b', ['motorway'], PAL.ink, W(6, 1.7, 14, 13.5)),
+    /* l'autostrada: una riga a penna dentro una passata di evidenziatore */
+    { ...road('motorway', ['motorway'], PAL.acid, W(6, 2.6, 14, 15), 7.5), paint: { 'line-color': PAL.acid, 'line-width': W(6, 2.6, 14, 15), 'line-opacity': 0.95 } },
+    road('motorway-b', ['motorway'], PAL.ink, W(6, 1.0, 14, 3.4)),
     road('minor', ['minor', 'service'], PAL.white, W(12.5, 0.3, 14, 2.8), 12.5),
     road('tertiary', ['tertiary'], PAL.white, W(12, 0.4, 14, 4.4), 12),
     road('secondary', ['secondary'], PAL.white, W(11, 0.4, 14, 6.2), 11),
     road('primary', ['primary', 'trunk'], PAL.white, W(10, 0.4, 14, 7.8), 10),
-    road('motorway', ['motorway'], PAL.acid, W(7.5, 0.7, 14, 10), 7.5),
+    /* le cime disegnate: da lontano solo il disegno, da vicino col nome scritto a mano sotto */
+    { id: 'cime', type: 'symbol', source: 'o', 'source-layer': 'mountain_peak', minzoom: 7, maxzoom: 10, filter: ['all', ['==', ['get', 'class'], 'peak'], ['<=', ['get', 'rank'], 4]],
+      layout: { 'icon-image': CIMA, 'icon-size': W(7, 0.42, 10, 0.6), 'icon-padding': 4, 'symbol-sort-key': ['get', 'rank'] }, paint: { 'icon-opacity': 0.75 } },
     { id: 'peak', type: 'symbol', source: 'o', 'source-layer': 'mountain_peak', minzoom: 10, filter: ['all', ['==', ['get', 'class'], 'peak'], ['<=', ['get', 'rank'], 2]],
-      layout: { 'text-field': ['concat', '▲ ', ['get', 'name']], 'text-font': ['NotoSansRegular'], 'text-size': 10, 'text-max-width': 8 }, paint: { 'text-color': PAL.soft, 'text-halo-color': PAL.paper, 'text-halo-width': 1.2 } },
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Caveat'], 'text-size': 14, 'text-max-width': 8, 'icon-image': CIMA, 'icon-size': 0.62, 'icon-anchor': 'bottom', 'text-anchor': 'top', 'text-offset': [0, 0.05], 'text-optional': true },
+      paint: { 'text-color': PAL.soft, 'text-halo-color': PAL.paper, 'text-halo-width': 1.2 } },
     { id: 'wname', type: 'symbol', source: 'o', 'source-layer': 'water_name', filter: ['==', ['geometry-type'], 'Point'],
-      layout: { 'text-field': ['get', 'name'], 'text-font': ['NotoSansRegular'], 'text-size': 11, 'text-letter-spacing': 0.15, 'text-max-width': 6 }, paint: { 'text-color': '#234FB4', 'text-halo-color': PAL.water, 'text-halo-width': 1.2 } },
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Caveat'], 'text-size': 15, 'text-letter-spacing': 0.02, 'text-max-width': 6 }, paint: { 'text-color': '#234FB4', 'text-halo-color': PAL.water, 'text-halo-width': 1.2 } },
     { id: 'street', type: 'symbol', source: 'o', 'source-layer': 'transportation_name', minzoom: 11.5,
-      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name'], ['get', 'ref']], 'text-font': ['NotoSansRegular'], 'text-size': W(12, 10, 14.5, 13), 'symbol-spacing': 260, 'text-max-angle': 40 },
+      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name'], ['get', 'ref']], 'text-font': ['Caveat'], 'text-size': W(12, 13.5, 14.5, 17), 'symbol-spacing': 260, 'text-max-angle': 40 },
       paint: { 'text-color': PAL.ink, 'text-halo-color': PAL.white, 'text-halo-width': 1.5 } },
-    label('hamlet', ['hamlet', 'suburb'], 12.5, 10, PAL.soft, 'NotoSansRegular'),
-    label('village', ['village'], 10, W(10, 10, 14, 13), PAL.soft, 'NotoSansRegular'),
-    label('town', ['town'], 8, W(8, 10, 14, 16), '#2B2925'),
-    label('city', ['city'], 6, W(6, 12, 14, 22), PAL.ink)
+    label('hamlet', ['hamlet', 'suburb'], 12.5, 14, PAL.soft),
+    label('village', ['village'], 10, W(10, 14, 14, 19), '#3B3833', 'Caveat', { ...CASE, 'icon-image': ['step', ['zoom'], borgo('m-borgo3', 'm-borgo2', 'm-borgo3'), 12.4, ''], 'icon-size': 0.6, 'icon-optional': true }),
+    label('town', ['town'], 8, W(8, 13.5, 14, 21), PAL.ink, 'Londrina', { ...CASE, 'text-letter-spacing': 0.02, 'icon-image': ['step', ['zoom'], borgo('m-borgo1', 'm-borgo2', 'm-borgo3'), 11.2, ''], 'icon-size': W(8, 0.5, 11, 0.72) }),
+    label('city', ['city'], 6, W(6, 17, 14, 30), PAL.ink, 'Londrina', { ...CASE, 'text-letter-spacing': 0.02, 'icon-image': ['step', ['zoom'], 'm-citta', 11.2, ''], 'icon-size': W(6, 0.56, 11, 0.86) })
   ]
 };
 const map = new maplibregl.Map({ container: 'map', style, bounds: [[12.3, 45.55], [13.95, 46.67]], fitBoundsOptions: { padding: wide.matches ? { top: 40, bottom: 92, left: 40, right: 48 } : { top: Math.round(($('count')?.getBoundingClientRect().bottom || 196) + 4), bottom: Math.round(Math.min(205, innerHeight * .3)), left: 10, right: 16 } },
@@ -377,14 +406,22 @@ map.on('load', () => {
     map.addSource('sheet', { type: 'geojson', data: E.sheet });
     map.addLayer({ id: 'edge-in', type: 'line', source: 'sheet', paint: { 'line-color': PAL.ink, 'line-width': 2.5 } }, 'edge-acid');
     map.addLayer({ id: 'edge-wall', type: 'fill', source: 'edge', paint: { 'fill-color': PAL.wall, 'fill-translate': [SH * 2, SH * 2], 'fill-antialias': false } });
+    /* v35: il muro a puntini (icon/muro-puntini.svg, scelto da Roberto) anche attorno alla regione. Sulla mappa i retini crescono con lo zoom:
+       alla vista di partenza i puntini hanno la stessa misura di quelli del muro di fianco */
+    { const im = new Image(); im.onload = () => { try { const S = 640, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'); c.fillStyle = PAL.wall; c.fillRect(0, 0, S, S); c.drawImage(im, 0, 0, S, S);
+      const f = Math.pow(2, map.getZoom() - Math.floor(map.getZoom()));
+      if (!map.hasImage('muro')) map.addImage('muro', c.getImageData(0, 0, S, S), { pixelRatio: 2 * f }); if (map.getLayer('edge-wall')) map.setPaintProperty('edge-wall', 'fill-pattern', 'muro'); } catch (e) {} }; im.src = 'icon/muro-puntini.svg'; }
     map.addLayer({ id: 'edge-out', type: 'line', source: 'sheet', paint: { 'line-color': PAL.ink, 'line-width': 1.5, 'line-translate': [SH * 2, SH * 2] } });
     E.tapes.forEach(([lo, la, rot]) => { const el = document.createElement('div'); el.className = 'tape-m'; el.innerHTML = `<span style="transform:rotate(${rot}deg)"></span>`;
       new maplibregl.Marker({ element: el, anchor: 'center', offset: [6, 6] }).setLngLat([lo, la]).addTo(map); });
   }
-  /* nomi delle zone scritti a mano */
+  /* nomi delle zone scritti a mano, ognuno col suo disegno: abete, guglie, grappolo, gubana, sassi, pannocchia, muretto, casone, pesce, vela */
+  const ZD = { 'Carnia': 'z-carnia', 'Val Canale': 'z-canale', 'Alpi Giulie': 'z-giulie', 'Dolomiti Friulane': 'z-dolomiti', 'Magredi': 'z-magredi', 'Valli del Natisone': 'z-natisone', 'Collio': 'z-collio', 'Carso': 'z-carso',
+    'Laguna di Marano': 'z-marano', 'Laguna di Grado': 'z-grado', 'Golfo di Trieste': 'z-golfo', 'Bassa friulana': 'z-bassa' };
+  const zd = t => { const a = CARTA[ZD[t]]; return a ? `<svg class="area-d${/Laguna|Golfo/.test(t) ? ' is-sea' : ''}" viewBox="0 0 ${a.w} ${a.h}" aria-hidden="true"><path d="${a.d}" fill="currentColor" fill-rule="evenodd"/></svg>` : ''; };
   [['Carnia', 12.93, 46.46, -6, 1], ['Val Canale', 13.44, 46.5, 4], ['Alpi Giulie', 13.5, 46.39, -3, 1], ['Dolomiti Friulane', 12.52, 46.32, 5, 1], ['Magredi', 12.78, 46.05, -4], ['Valli del Natisone', 13.53, 46.15, 6],
     ['Collio', 13.5, 45.985, -5], ['Carso', 13.71, 45.775, -8], ['Laguna di Marano', 13.15, 45.732, 3], ['Laguna di Grado', 13.41, 45.712, -3], ['Golfo di Trieste', 13.56, 45.625, -4, 1], ['Bassa friulana', 13.2, 45.86, 3]].forEach(([t, lo, la, rot, big]) => {
-    const el = document.createElement('div'); el.className = 'area' + (big ? '' : ' is-minor'); el.innerHTML = `<span style="transform:rotate(${rot}deg)">${t}</span>`;
+    const el = document.createElement('div'); el.className = 'area' + (big ? '' : ' is-minor'); el.innerHTML = zd(t) + `<span style="transform:rotate(${rot}deg)">${t}</span>`;
     new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lo, la]).addTo(map);
   });
   map.addSource('poi', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(e => ({ type: 'Feature', geometry: { type: 'Point', coordinates: e.ll }, properties: { id: e.id, col: e.fam === 'memoria' ? '#44403C' : e.col } })) } });
@@ -474,7 +511,9 @@ function drawPins(list) {
 }
 const zoomTag = () => { $('map').dataset.z = Math.floor(map.getZoom()); };
 map.on('zoom', zoomTag); zoomTag();
-map.on('styleimagemissing', e => { if (PAT[e.id] && !map.hasImage(e.id)) map.addImage(e.id, pat(e.id), { pixelRatio: 2 }); });
+map.on('styleimagemissing', e => { if (map.hasImage(e.id)) return; const im = PAT[e.id] ? pat(e.id) : MANO[e.id] ? mano(e.id) : null; if (im) map.addImage(e.id, im, { pixelRatio: 2 }); });
+/* i segni della cartina si caricano subito: il retino dei campi sta sul fondo, e un fondo non chiede da solo il disegno che gli manca */
+map.once('style.load', () => Object.keys(MANO).forEach(id => { if (map.hasImage(id)) return; const im = mano(id); if (im) map.addImage(id, im, { pixelRatio: 2 }); }));
 map.on('zoomend', () => { drawPins(visible()); drawMarks(); });
 map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); a?.classList.remove('maplibregl-compact-show'); a?.removeAttribute('open'); });
 map.on('click', ev => { addMenu(false);
@@ -645,6 +684,8 @@ function openLegend() {
     <p class="sf-small">I <b>timbri</b> sono i posti: non scadono. Dentro ogni scheda trovi la storia, le fonti e il voto.</p>
     <div class="lg-g lg-col">${Object.keys(FA).map(fam).join('')}
       <span class="lg-i"><span class="lg-dot" aria-hidden="true"></span><span><b>Puntino bianco</b><small>un posto visto da lontano: avvicinati e diventa un timbro</small></span></span></div>
+    <h3>La cartina sotto</h3>
+    <p class="sf-small">È disegnata a mano sopra i dati veri di OpenStreetMap: puntini verdi i boschi, filari le vigne, solchi i campi, sassi la roccia, casette i paesi. Il tratto trema un pelo, i posti sono al punto giusto.</p>
     <h3>Occhio al bollino</h3>
     <p class="sf-small lg-es">${ES()} Quello che porta questo bollino è inventato, serve solo a far vedere come funziona. Eventi e posti sono veri: le fonti sono in ogni scheda.</p></div>`);
   $('x').onclick = close;
@@ -944,19 +985,20 @@ function render() {
 addEventListener('keydown', ev => { if (ev.key !== 'Escape' || !$('intro').hidden) return; if ($('place').classList.contains('is-on')) placing(false); else if ($('sheetWrap').firstElementChild) close(); else closeMark(); });
 drawDays(); render();
 /* eventi del mattino: sul sito vero un file eventi.json viene riscritto ogni giorno. Se manca o è rotto si resta con data.js.
-   Entra solo una riga completa, in regione, con la sua fonte https; quelle con la stessa fonte di un evento già presente si saltano. */
+   Entra solo una riga completa, in regione, con la sua fonte https. Un doppione è la stessa pagina con l'inizio a meno di 12 ore:
+   più date dello stesso spettacolo hanno spesso una pagina sola e devono entrare tutte. */
 function addLive(rows) {
   if (!Array.isArray(rows)) return 0;
-  const ids = new Set(EVENTS.map(e => e.id)), urls = new Set(EVENTS.map(e => e.src1 && e.src1.u).filter(Boolean)), S = v => typeof v === 'string' ? v.trim().slice(0, 600) : '';
+  const ids = new Set(EVENTS.map(e => e.id)), seen = EVENTS.filter(e => e.src1 && e.src1.u).map(e => [e.src1.u, e.s]), dup = (u, s) => seen.some(([a, b]) => a === u && Math.abs(b - s) < 12 * H), S = v => typeof v === 'string' ? v.trim().slice(0, 600) : '';
   let n = 0;
   rows.slice(0, 600).forEach(r => {
     if (!r || typeof r !== 'object' || !S(r.id) || ids.has(r.id) || r.c === 'poi' || !Object.prototype.hasOwnProperty.call(CATS, r.c) || !S(r.t) || !Number.isFinite(r.s) || !Number.isFinite(r.e) || r.e <= r.s) return;
     if (!Array.isArray(r.ll) || !(r.ll[0] > 12.2 && r.ll[0] < 14 && r.ll[1] > 45.5 && r.ll[1] < 46.75)) return;
-    const u = r.src1 && S(r.src1.u); if (!u || !/^https:\/\//.test(u) || urls.has(u) || !S(r.a || r.p)) return;
+    const u = r.src1 && S(r.src1.u); if (!u || !/^https:\/\//.test(u) || dup(u, r.s) || !S(r.a || r.p)) return;
     const pr = Array.isArray(r.price) && (r.price[0] === 'f' || r.price[0] === 'p') ? [r.price[0], S(r.price[1]) || null] : undefined;
     EVENTS.push({ id: S(r.id), c: r.c, t: S(r.t).slice(0, 140), s: r.s, e: r.e, p: S(r.p) || S(r.a), a: S(r.a) || S(r.p), ll: [+r.ll[0], +r.ll[1]], d: S(r.d), g: 0, tag: S(r.tag).slice(0, 40) || CATS[r.c].n,
       f: r.f === 't' || r.f === 'o' ? r.f : undefined, demo: false, price: pr, kids: r.kids === true, sagra: r.sagra === true || undefined, eta: typeof r.eta === 'number' && r.eta >= 0 && r.eta < 100 ? r.eta : S(r.eta).slice(0, 24) || undefined, src1: { n: S(r.src1.n).slice(0, 60) || 'fonte', u }, own: true });
-    ids.add(r.id); urls.add(u); n++;
+    ids.add(r.id); seen.push([u, r.s]); n++;
   });
   return n;
 }

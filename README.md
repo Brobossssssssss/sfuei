@@ -14,7 +14,7 @@ Pagina statica, senza build. La radice del repo è il sito, pubblicato con GitHu
 | Eventi raccolti a mano | `data.js` | come sopra |
 | Eventi aggiornati ogni mattina | `eventi.json`, `aggiorna/`, `.github/workflows/` | workflow GitHub Actions, senza AI |
 | Bacheca condivisa (pin, "ci vado", messaggi, note, voti) | `cloud.js`, `config.js`, `supabase/schema.sql` | questo repo |
-| Mappa dal vivo (OpenFreeMap) | `live.js` | questo repo |
+| Mappa: tessere illustrate in file singoli | `live.js`, `map/t/`, `map/f/` | `strumenti/tessere.py` le spacchetta dai pacchetti del prototipo (lo chiama `porta.py`) |
 
 ## Aggiornare l'app
 
@@ -23,7 +23,7 @@ python3 strumenti/porta.py /percorso/del/prototipo
 git add -A && git commit -m "App: versione …" && git push
 ```
 
-`porta.py` copia i file dell'app e rigenera `index.html` aggiungendo titolo, anteprima dei link, icona per il telefono e gli script `config.js`, `cloud.js`, `live.js`.
+`porta.py` copia i file dell'app, spacchetta la mappa e rigenera `index.html` aggiungendo titolo, anteprima dei link, icona per il telefono e gli script `config.js`, `cloud.js`, `live.js`.
 
 ## Database
 
@@ -31,4 +31,4 @@ Il progetto Supabase si prepara una volta sola: incollare `supabase/schema.sql` 
 
 ## Licenze
 
-Mappa © OpenStreetMap, OpenMapTiles, OpenFreeMap. Icone Lucide e Tabler. Foto da Wikimedia Commons, con credito nella scheda di ogni posto. Dettagli in `licenze.txt`.
+Mappa: dati © OpenStreetMap, schema OpenMapTiles, tessere di partenza da OpenFreeMap, ridisegnate per sfuei. Icone Lucide e Tabler. Foto da Wikimedia Commons, con credito nella scheda di ogni posto. Dettagli in `licenze.txt`.
