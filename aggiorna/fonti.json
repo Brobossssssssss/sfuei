@@ -159,6 +159,37 @@
           "c": "sport"
         }
       }
+    },
+    {
+      "chiave": "ert",
+      "nome": "ERT FVG",
+      "tipo": "ertbot",
+      "api": "https://ertfvg.it/wp-json/ertbot/v1/events",
+      "predefinito": {
+        "c": "cultura",
+        "tag": "Teatro"
+      },
+      "salta_generi": [
+        "piccolipalchi"
+      ],
+      "generi": {
+        "circo": {
+          "c": "cultura",
+          "tag": "Circo"
+        },
+        "danza": {
+          "c": "cultura",
+          "tag": "Danza"
+        },
+        "musica": {
+          "c": "musica",
+          "tag": "Concerto"
+        },
+        "teatro": {
+          "c": "cultura",
+          "tag": "Teatro"
+        }
+      }
     }
   ]
 }

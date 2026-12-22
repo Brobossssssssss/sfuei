@@ -1,0 +1,90 @@
+{
+ "now": "2026-12-22T20:32:45",
+ "count": 5,
+ "events": [
+  {
+   "id": 25938,
+   "title": "Sawa Sawa",
+   "link": "https://ertfvg.it/spettacoli/sawa-sawa/",
+   "type": "spettacolo",
+   "generi": [
+    "circo",
+    "2026-2027"
+   ],
+   "occurrences": [
+    {
+     "datetime": "2026-12-22T20:45:00",
+     "date": "2026-12-22",
+     "time": "20:45",
+     "teatro": "Sedegliano",
+     "citta": "Sedegliano (UD)",
+     "indirizzo": "Via XXIV Maggio, 6\nSedegliano (UD)"
+    },
+    {
+     "datetime": "2027-01-12T20:45:00",
+     "date": "2027-01-12",
+     "time": "20:45",
+     "teatro": "Maniago",
+     "citta": "Maniago (PN)",
+     "indirizzo": "Via Umberto I, 57 – Maniago (PN)"
+    }
+   ]
+  },
+  {
+   "id": 26001,
+   "title": "Falstaff",
+   "link": "https://ertfvg.it/spettacoli/falstaff-larte-di-farla-franca/",
+   "type": "spettacolo",
+   "generi": [
+    "teatro",
+    "2026-2027"
+   ],
+   "occurrences": [
+    {
+     "datetime": "2027-01-27T20:45:00",
+     "date": "2027-01-27",
+     "time": "20:45",
+     "teatro": "Tolmezzo",
+     "citta": "Tolmezzo (UD)",
+     "indirizzo": "Via XXV Aprile – Tolmezzo (UD)"
+    },
+    {
+     "datetime": "2027-01-28T20:45:00",
+     "date": "2027-01-28",
+     "time": "20:45",
+     "teatro": "Tavagnacco",
+     "citta": "Tavagnacco (UD)",
+     "indirizzo": "Via Mazzini &#8211; Feletto Umberto (UD)"
+    },
+    {
+     "datetime": "2027-01-29T20:45:00",
+     "date": "2027-01-29",
+     "time": "20:45",
+     "teatro": "San Vito al Tagliamento",
+     "citta": "San Vito al Tagliamento (PN)",
+     "indirizzo": "Via Manfrin – San Vito al Tagliamento (PN)\n&nbsp;\nANTICO TEATRO"
+    }
+   ]
+  },
+  {
+   "id": 26002,
+   "title": "Onde",
+   "link": "https://ertfvg.it/spettacoli/onde-2/",
+   "type": "spettacolo",
+   "generi": [
+    "piccolipalchi",
+    "2026-2027"
+   ],
+   "occurrences": [
+    {
+     "datetime": "2027-01-24T11:00:00",
+     "date": "2027-01-24",
+     "time": "11:00",
+     "teatro": "Codroipo",
+     "citta": "Codroipo (UD)",
+     "indirizzo": "Via XXIX Ottobre – Codroipo (UD)"
+    }
+   ]
+  }
+ ]
+}

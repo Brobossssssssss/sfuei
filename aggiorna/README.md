@@ -35,6 +35,10 @@ Gli id sono fissi (`a-<fonte>-<numero della fonte>`): "ci vado" e i messaggi in 
 2. Verificare indirizzo e posizione della sala (sito della sala, OpenStreetMap).
 3. Aggiungere una voce in `luoghi.json`, con in `nomi` il nome esatto usato dalla fonte.
 
+## ERT FVG
+
+Il circuito ERT ha un elenco suo (`/wp-json/ertbot/v1/events`): per ogni serata dà paese e indirizzo del teatro abituale, senza prezzi. Una serata entra solo se paese e via sono in `luoghi.json` (in `nomi`: `ERT <paese> <via>`). I paesi con più di una sala (Codroipo, San Vito al Tagliamento, Povoletto e Reana) e la rassegna Piccolipalchi restano in `da-controllare.json`: lì la sala può non essere quella abituale, e per i bambini servono età e prezzo, che si raccolgono a mano.
+
 ## Aggiungere una fonte
 
 Funziona con i siti WordPress che usano The Events Calendar: l'indirizzo finisce con `/wp-json/tribe/events/v1/events`. Si aggiunge una voce in `fonti.json`. Se la fonte ha una sola sala si mette `luogo_fisso`. Con `"estratto": true` la descrizione riprende le prime righe del testo della fonte: farlo solo dopo aver avuto il permesso; senza, la descrizione è una riga neutra con il rimando al sito.

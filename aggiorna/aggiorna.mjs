@@ -166,13 +166,49 @@ function converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste) {
     tag: r.tag, f, demo: false, price: pr, kids, eta: anni, src1: { n: fonte.nome, u: ev.url }, own: false, auto: true }));
 }
 
+/* ---------- ERT FVG: elenco delle serate del circuito (/wp-json/ertbot/v1/events) ----------
+   Ogni serata dice paese e indirizzo del teatro abituale. Entra solo se paese + via sono in luoghi.json (nomi: "ERT <paese> <via>"):
+   i paesi con più di una sala e la rassegna per bambini (che usa anche sale più piccole) restano da guardare a mano. */
+async function leggiErt(fonte, cfg, luoghi, dubbi, nonPreviste) {
+  let j;
+  if (DA) { j = await leggi(path.join(DA, fonte.chiave + '.json')); if (!j) throw new Error('manca il file di prova'); }
+  else {
+    const r = await fetch(fonte.api, { headers: { 'User-Agent': cfg.user_agent || 'aggiorna-eventi/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error('risposta ' + r.status);
+    j = await r.json();
+  }
+  if (!Array.isArray(j.events)) throw new Error('risposta senza elenco di eventi');
+  const fuori = [], letti = j.events.reduce((n, ev) => n + (ev.occurrences || []).length, 0);
+  for (const ev of j.events) {
+    const t = titolo(ev.title), generi = (ev.generi || []).map(norma);
+    if (!t || !/^https:\/\//.test(ev.link || '')) continue;
+    for (const o of ev.occurrences || []) {
+      const s0 = /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(o.datetime || '') ? +new Date(o.datetime) : NaN;
+      if (!Number.isFinite(s0) || s0 + 4 * ORA <= ADESSO || s0 > ADESSO + cfg.giorni * GIORNO) continue;
+      const via = entita(o.indirizzo || '').split(/\n|\s[–-]\s/)[0].trim();
+      const dubbio = motivo => { if (!mano.some(m => m.src1?.u === ev.link && Math.abs(m.s - s0) < 12 * ORA)) dubbi.push({ fonte: fonte.chiave, id: ev.id, titolo: t, quando: quando(s0), motivo,
+        luogo: { nome: entita(o.teatro || ''), indirizzo: entita(o.indirizzo || '').replace(/\s+/g, ' '), citta: entita(o.citta || '') }, url: ev.link }); };
+      if ((fonte.salta_generi || []).some(g => generi.includes(norma(g)))) { dubbio('rassegna da guardare a mano (sala ed età)'); continue; }
+      const chiave = norma(`ERT ${o.teatro} ${via}`);
+      const l = Object.values(luoghi).find(x => (x.nomi || []).some(n => norma(n) === chiave));
+      if (!l) { dubbio('sala non ancora in luoghi.json'); continue; }
+      const nome = Object.keys(fonte.generi || {}).find(g => generi.includes(norma(g)));
+      if (!nome) for (const g of generi) if (!/^\d{4} \d{4}$/.test(g)) nonPreviste.add(`${fonte.chiave}: ${g}`);
+      const r = nome ? fonte.generi[nome] : (fonte.predefinito || { c: 'cultura' });
+      fuori.push({ id: `a-${fonte.chiave}-${ev.id}-${String(o.datetime).slice(0, 16).replace(/\D/g, '')}`, c: r.c || 'cultura', t, s: s0, e: s0 + cfg.durata_minuti.predefinita * MIN, p: l.p, ll: l.ll, g: 0,
+        d: `Dal calendario di ${fonte.nome}. Programma, prezzi e biglietti sul sito della fonte.`, a: l.a, tag: r.tag, f: 'o', demo: false, kids: false, src1: { n: fonte.nome, u: ev.link }, own: false, auto: true });
+    }
+  }
+  return { letti, eventi: fuori };
+}
+
 /* ---------- eventi raccolti a mano (data.js): vincono loro, niente doppioni ---------- */
 async function aMano() {
   try { const SF = vm.runInNewContext(await readFile(path.join(RADICE, 'data.js'), 'utf8') + ';SF', { Date, Math, Object, Set, Map }); return SF.EVENTS.filter(e => !e.user); }
   catch (err) { console.log('data.js non letto, niente confronto con gli eventi a mano:', err.message); return []; }
 }
 const metri = (a, b) => { const k = Math.PI / 180, x = (a[0] - b[0]) * k * Math.cos((a[1] + b[1]) / 2 * k), y = (a[1] - b[1]) * k; return Math.hypot(x, y) * 6371000; };
-const doppione = (e, mano) => mano.some(m => m.src1?.u === e.src1.u || (Math.abs(m.s - e.s) <= 20 * MIN && metri(m.ll, e.ll) < 300));
+const doppione = (e, mano) => mano.some(m => (m.src1?.u === e.src1.u && Math.abs(m.s - e.s) < 12 * ORA) || (Math.abs(m.s - e.s) <= 20 * MIN && metri(m.ll, e.ll) < 300));
 
 /* ---------- giro ---------- */
 const cfg = await leggi(path.join(QUI, 'fonti.json'));
@@ -188,10 +224,11 @@ for (const fonte of cfg.fonti) {
   const st = stato.fonti[fonte.chiave] = { letti: 0, entrati: 0, gia_a_mano: 0 };
   try {
     if (!primo && !DA) await pausa(1500); primo = false;
-    const grezzi = await scarica(fonte, cfg);
-    st.letti = grezzi.length;
+    let pronti;
+    if (fonte.tipo === 'ertbot') { const x = await leggiErt(fonte, cfg, luoghi, dubbi, nonPreviste); st.letti = x.letti; pronti = x.eventi; }
+    else { const grezzi = await scarica(fonte, cfg); st.letti = grezzi.length; pronti = grezzi.flatMap(ev => converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste)); }
     const visti = new Set();
-    for (const ev of grezzi) for (const e of converti(ev, fonte, cfg, luoghi, dubbi, nonPreviste)) {
+    for (const e of pronti) {
       if (e.e <= ADESSO || e.s > ADESSO + cfg.giorni * GIORNO || visti.has(e.id)) continue;
       if (eventi.some(x => x.s === e.s && x.p === e.p)) continue;   // stessa sala alla stessa ora: la fonte ha pubblicato due volte lo stesso evento
       visti.add(e.id);
