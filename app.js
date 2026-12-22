@@ -436,9 +436,9 @@ addEventListener('popstate', () => {
   hOn = !!st; if (hOn) return;
   if ($('place').classList.contains('is-on')) placing(false); else if ($('sheetWrap').firstElementChild) close();
 });
-function sheet(html) {
+function sheet(html, same = false) {
   html ? hOpen(linkId()) : hClose();
-  const keep = html && document.querySelector('.sf-sheet') ? document.querySelector('.sf-sheet').scrollTop : 0; if (!html) full = false;
+  const keep = html && same && document.querySelector('.sf-sheet') ? document.querySelector('.sf-sheet').scrollTop : 0; if (!html) full = false;
   $('sheetWrap').innerHTML = html ? `<div class="sf-sheet ${full ? 'is-full' : ''}"><button class="sf-sheet__grip" id="grip" aria-label="Allarga o riduci la scheda"></button>${html}</div>` : ''; $('dock').hidden = !!html;
   const el = document.querySelector('.sf-sheet'); if (!el) return;
   el.scrollTop = keep;
@@ -454,6 +454,7 @@ function open(id, move = true) {
   const e = byId(id); if (!e) return;
   closeMark();
   if (!wide.matches && view !== 'map') { back = { v: view, y: $('panel').scrollTop }; setView('map', false); } else if (!selected) back = null;
+  const same = selected === id; if (!same) full = false;
   selected = id;
   render();
   const live = isLive(e), on = going.includes(id), ok = still.includes(id), ns = notes(id);
@@ -487,7 +488,7 @@ function open(id, move = true) {
       ${ns.length ? ns.map(n => `<div class="note"><b>@${esc(n.u)}</b>${n.demo ? ES('is-mini', 'messaggio di esempio') : ''}<p>${esc(n.t)}</p></div>`).join('') : `<p class="sf-small" style="color:var(--text-secondary);margin:0">Ancora nessun messaggio. Scrivi il primo.</p>`}
       <form class="say" id="say"><input class="sf-input" id="sayT" maxlength="120" placeholder="Scrivi sulla bacheca" aria-label="Scrivi sulla bacheca"><button class="sf-btn sf-btn--primary" aria-label="Attacca il messaggio"><i class="ti ti-send" aria-hidden="true"></i></button></form>
     </div>
-    <div class="actbar">${isFinite(e.e) ? `<button class="sf-going ${on ? 'is-on' : ''}" id="go"><i class="ti ti-walk" aria-hidden="true"></i>${on ? 'Ci vai' : 'Ci vado'}${count(e) ? ` <b>${count(e)}</b>${es(e)}` : ''}</button>` : isPlace(e) && e.pk !== 'memoria' ? `<button class="sf-going ${pvotes[id] > 0 ? 'is-on' : ''}" id="pvq" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button>` : ''}<a class="sf-btn sf-btn--primary" href="${gmaps(e)}" target="_blank" rel="noopener"><i class="ti ti-route" aria-hidden="true"></i>Portami lì</a></div>`);
+    <div class="actbar">${isFinite(e.e) ? `<button class="sf-going ${on ? 'is-on' : ''}" id="go"><i class="ti ti-walk" aria-hidden="true"></i>${on ? 'Ci vai' : 'Ci vado'}${count(e) ? ` <b>${count(e)}</b>${es(e)}` : ''}</button>` : isPlace(e) && e.pk !== 'memoria' ? `<button class="sf-going ${pvotes[id] > 0 ? 'is-on' : ''}" id="pvq" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button>` : ''}<a class="sf-btn sf-btn--primary" href="${gmaps(e)}" target="_blank" rel="noopener"><i class="ti ti-route" aria-hidden="true"></i>Portami lì</a></div>`, same);
   $('x').onclick = close;
   if ($('pv')) $('pv').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const v = +b.dataset.v;
     pvotes[id] === v ? delete pvotes[id] : pvotes[id] = v; store.set('pvotes', pvotes); open(id, false); toast(pvotes[id] > 0 ? 'Segnato: vale la visita.' : pvotes[id] < 0 ? 'Segnato: si può saltare.' : 'Voto tolto.'); };
@@ -550,7 +551,8 @@ function row(e) {
     <span><h3>${esc(e.t)}${e.demo ? ES('is-card') : ''}</h3><div class="sf-meta">${isPlace(e) ? (pvotes[e.id] > 0 ? '<b class="liked-t">Per te vale la visita</b> · ' : '') + esc([e.wn || (e.st ? (e.pk === 'leggende' ? 'Con una leggenda' : 'Con una storia') : ''), e.tag].filter(Boolean).join(' · ')) : esc(isFinite(e.e) ? span(e) : 'Sempre') + (hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : '')}</div><div class="sf-meta addr"><i class="ti ti-map-pin" aria-hidden="true"></i><span>${esc(e.a || e.p)}${e.ll ? ` <em class="km">· ${kmShort(e.ll)}</em>` : ''}</span></div></span>
     <span class="r">${price(e)}${kid(e)}${isLive(e) ? `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>${left(e) <= 30 ? '-' + left(e) + "'" : 'Live'}</span>` : ''}${isFinite(e.e) && count(e) ? `<span class="n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : ''}</span></button>`;
 }
-const fromRow = sort => `<div class="fromrow"><button class="from" id="fromBtn"><i class="ti ti-current-location" aria-hidden="true"></i><span>parto da <b>${esc(homeName())}</b></span></button>${sort ? `<button class="nearbtn" id="nearBtn" aria-pressed="${near}"><i class="ti ti-arrows-sort" aria-hidden="true"></i>prima i più vicini</button>` : ''}</div>`;
+let toolsX = 0;
+const fromRow = sort => `<div class="fromrow"><button class="from" id="fromBtn" aria-label="Parto da ${esc(homeName())}: cambia"><i class="ti ti-current-location" aria-hidden="true"></i><span>da <b>${esc(homeName())}</b></span></button>${sort ? `<button class="nearbtn" id="nearBtn" aria-pressed="${near}" aria-label="Ordina dal più vicino"><i class="ti ti-arrows-sort" aria-hidden="true"></i>più vicini</button>` : ''}</div>`;
 const wireFrom = () => { if ($('fromBtn')) $('fromBtn').onclick = openHome; if ($('nearBtn')) $('nearBtn').onclick = () => { near = !near; store.set('near', near); render(); }; };
 const setHome = h => { home = h; store.set('home', h); meMk.setLngLat(origin()); meLabel(); close(); toast('Ora le distanze partono da ' + homeName() + '.'); };
 function openHome() {
@@ -583,9 +585,9 @@ function drawPanel() {
     const nxBtn = nx ? `<button class="sf-btn sf-btn--primary gonext" id="goNext" data-o="${nx.o}"><i class="ti ti-arrow-right" aria-hidden="true"></i>${nx.o === 'later' ? 'Guarda più avanti' : 'Vai a ' + nx.n}</button>` : '';
     const nEv = ev.length, nSt = ev.filter(star).length, kd = only === 'kids' ? ' per i più piccoli' : '';
     const tags = Object.entries(ev.reduce((o, e) => { const h = hash(e); if (h) o[h] = (o[h] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const showFrom = only !== 'note' && list.length > 0, showTags = tags.length > 1 || (tags.length > 0 && q.trim()[0] === '#');
     const title = only === 'note' ? 'Note' : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'later' ? 'Più avanti' : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
-    p.innerHTML = `<h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p>${only === 'note' || !list.length ? '' : fromRow(true)}${list.length ? nxBtn : ''}
-      ${tags.length > 1 || (tags.length && q.trim()[0] === '#') ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}
+    p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
       ${only === 'note' ? marksBlock() : ''}
       ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : when === 'later' && !q.trim() ? byDay(ev) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e)))}${block('Nei dintorni, entro 12 km', aro)}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
         : block(near ? 'Posti qui vicino' : 'Posti da vedere', near ? list.filter(e => !isFinite(e.e)).sort(byDist).slice(0, 5) : list.filter(e => !isFinite(e.e) && (!e.pk || e.r === 1)).slice(0, 5)) + (PLACES.length && !only ? `<button class="sf-btn morepoi" id="morePoi"><i class="ti ti-map-search" aria-hidden="true"></i>Tutti i ${PLACES.length} posti e le leggende</button>` : '')}
@@ -593,6 +595,7 @@ function drawPanel() {
       ${only !== 'note' && loreHit(q).length ? `<div class="group is-lore">Si racconta in Friuli · ${loreHit(q).length}</div>${loreHit(q).map(loreCard).join('')}` : ''}
       ${list.length || only === 'note' || loreHit(q).length ? '' : nx && !q.trim() ? nxBtn : `<div class="empty sf-body">${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese. Puoi anche scrivere «stasera», «domani» o «gratis».` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
     wireFrom();
+    if ($('tools')) { $('tools').scrollLeft = toolsX; $('tools').onscroll = () => { toolsX = $('tools').scrollLeft; }; $('tools').addEventListener('wheel', ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && $('tools').scrollWidth > $('tools').clientWidth) { $('tools').scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false }); }
     if ($('goNext')) $('goNext').onclick = () => { when = $('goNext').dataset.o === 'later' ? 'later' : +$('goNext').dataset.o; drawDays(); render(); $('panel').scrollTop = 0; };
     if ($('tagsrow')) $('tagsrow').onclick = ev => { const b = ev.target.closest('button'); if (b) { byHash(b.dataset.h); render(); } };
     if ($('morePoi')) $('morePoi').onclick = () => { setOnly('poi'); $('panel').scrollTop = 0; };
@@ -730,21 +733,28 @@ $('placeOk').onclick = () => {
   $('place').classList.remove('is-on'); $('app').classList.remove('is-placing');
   if (mode === 'note') return markForm();
   const chips = Object.entries(CATS).filter(([k]) => k !== 'utenti');
+  full = true;
   sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
   <form class="sf-form" id="f" novalidate>
     <h2 class="sf-title">Attacca un pin</h2>
-    <label class="sf-field"><span>Cosa succede</span><input class="sf-input" id="nt" maxlength="40" placeholder="Es. calcetto, ci manca uno"><span class="sf-err" id="ntErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scrivi un titolo.</span></label>
-    <div class="sf-field"><span>Che cos’è</span><div class="sf-filters" id="nc">${chips.map(([k, c]) => `<button type="button" class="sf-chip c-${k} ${k === draft.cat ? 'is-on' : ''}" data-c="${k}">${csym(k)}${k === 'poi' ? 'Posto' : c.n}</button>`).join('')}</div></div>
-    <label class="sf-field"><span>Dove: posto e via</span><input class="sf-input" id="np" maxlength="60" placeholder="Es. Parco Moretti, via Mentana"><span class="sf-help">Il punto sulla mappa l’hai già scelto.</span></label>
-    <div class="sf-field"><span>Quando inizia</span><div class="durs" id="ns">${STARTS.map(([n], i) => `<button type="button" data-i="${i}" class="${i === draft.start ? 'is-on' : ''}">${n}</button>`).join('')}</div></div>
-    <div class="sf-field"><span>Quanto resta attaccato</span><div class="durs" id="nd">${DURS.map(([n, d]) => `<button type="button" data-d="${d}" class="${d === draft.dur ? 'is-on' : ''}">${n}</button>`).join('')}</div><span class="sf-help">Alla scadenza il pin si stacca da solo.</span></div>
-    <label class="sf-field"><span>Hashtag</span><input class="sf-input" id="nh" maxlength="20" placeholder="Es. acustico (facoltativo)" autocapitalize="none"></label>
-    <label class="sf-field"><span>Dettagli</span><textarea class="sf-input" id="nx" maxlength="200" placeholder="Facoltativo"></textarea></label>
-    ${cloud ? '' : `<div class="sf-field"><span>Foto</span><div class="phbox" id="phBox"></div><span class="sf-help">Facoltativa. Si vede sul pin, in elenco e nella scheda.</span></div>`}
+    <label class="sf-field"><span>Cosa succede?</span><input class="sf-input" id="nt" maxlength="40" placeholder="Es. calcetto, ci manca uno"><span class="sf-err" id="ntErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scrivi un titolo.</span></label>
+    <div class="sf-field"><div class="sf-filters" id="nc" role="group" aria-label="Che cos’è">${chips.map(([k, c]) => `<button type="button" class="sf-chip c-${k} ${k === draft.cat ? 'is-on' : ''}" data-c="${k}">${csym(k)}${k === 'poi' ? 'Posto' : c.n}</button>`).join('')}</div></div>
+    <div class="sf-field"><span>Quando?</span><div class="durs" id="ns">${STARTS.map(([n], i) => `<button type="button" data-i="${i}" class="${i === draft.start ? 'is-on' : ''}">${n}</button>`).join('')}</div></div>
     <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-pin" aria-hidden="true"></i>Attacca sulla mappa</button>
+    <details class="more" id="nmore"><summary><i class="ti ti-plus" aria-hidden="true"></i><span>Altro, se vuoi: via, durata, hashtag${cloud ? '' : ', foto'}</span><small id="nsum"></small></summary>
+      <label class="sf-field"><span>Dove: posto e via</span><input class="sf-input" id="np" maxlength="60" placeholder="Es. Parco Moretti, via Mentana"><span class="sf-help">Il punto sulla mappa l’hai già scelto.</span></label>
+      <div class="sf-field"><span>Quanto resta attaccato</span><div class="durs" id="nd">${DURS.map(([n, d]) => `<button type="button" data-d="${d}" class="${d === draft.dur ? 'is-on' : ''}">${n}</button>`).join('')}</div><span class="sf-help">Alla scadenza il pin si stacca da solo.</span></div>
+      <label class="sf-field"><span>Hashtag</span><input class="sf-input" id="nh" maxlength="20" placeholder="Es. acustico" autocapitalize="none"></label>
+      <label class="sf-field"><span>Dettagli</span><textarea class="sf-input" id="nx" maxlength="200" placeholder="Due righe in più"></textarea></label>
+      ${cloud ? '' : `<div class="sf-field"><span>Foto</span><div class="phbox" id="phBox"></div><span class="sf-help">Si vede sul pin, in elenco e nella scheda.</span></div>`}
+      <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-pin" aria-hidden="true"></i>Attacca sulla mappa</button>
+    </details>
   </form>`);
   const pick = (box, key, read) => { $(box).onclick = ev => { const b = ev.target.closest('button'); if (!b) return; draft[key] = read(b); [...$(box).children].forEach(x => x.classList.toggle('is-on', x === b)); }; };
   pick('nc', 'cat', b => b.dataset.c); pick('ns', 'start', b => +b.dataset.i); pick('nd', 'dur', b => +b.dataset.d);
+  const sum = () => { $('nsum').textContent = 'Così com’è resta attaccato ' + (DURS.find(x => x[1] === draft.dur) || DURS[1])[0].toLowerCase() + '.'; }; sum(); $('nd').addEventListener('click', sum);
+  setTimeout(() => $('nt')?.focus({ preventScroll: true }), 60);
+  $('nt').oninput = () => { $('nt').classList.remove('is-error'); $('ntErr').hidden = true; };
   /* foto: scattata o scelta, ridotta a 900 px sul dispositivo prima di salvarla */
   draft.ph = null;
   const phDraw = () => { const box = $('phBox'); if (!box) return;
