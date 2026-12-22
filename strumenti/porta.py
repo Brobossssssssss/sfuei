@@ -15,7 +15,7 @@ SRC = Path(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/prototipo/'
 DST = Path(__file__).resolve().parent.parent
 SITE = 'https://brobossssssssss.github.io/sfuei/'
 FILES = ['app.js', 'style.css', 'data.js', 'licenze.txt']
-DIRS = ['font', 'lib', 'img', 'icon']          # icon/: i file del sito in più (icon-192…) restano
+DIRS = ['font', 'lib', 'img', 'icon']          # copiate per intero, cancellazioni comprese
 TITLE = 'sfuei · la nostra mappa'
 DESCR = 'Concerti, teatro, mostre, feste e posti del Friuli Venezia Giulia su una mappa, attaccati dove succedono. Attacca anche il tuo.'
 
@@ -30,6 +30,10 @@ for f in FILES:
     shutil.copy2(SRC / f, DST / f)
 for d in DIRS:
     shutil.copytree(SRC / d, DST / d, dirs_exist_ok=True)
+    # queste cartelle arrivano per intero dal prototipo: ciò che lì non c'è più si toglie anche qui
+    for f in (DST / d).rglob('*'):
+        if f.is_file() and not (SRC / d / f.relative_to(DST / d)).exists():
+            f.unlink(); print('porta.py: tolto', f.relative_to(DST))
 # la cartella condivisa aggiunge agli svg un blocco <metadata> di 8 KB: il disegno è lo stesso, si toglie
 for f in (DST / 'icon').glob('*.svg'):
     t = f.read_text(encoding='utf-8')
