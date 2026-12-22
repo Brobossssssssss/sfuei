@@ -1,0 +1,697 @@
+{
+const { H, M, day, CATS, EVENTS, NOTES, TOWNS, SRC, MARKS = [] } = SF;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('sfuei.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('sfuei.' + k, JSON.stringify(v)); } catch {} }
+};
+const wide = matchMedia('(min-width: 900px)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const boot = window.claude?.hot?.data ?? {};
+const cloud = window.SFCloud || null;
+const R = { pins: [], go: {}, mine: new Set(), notes: {}, still: {}, marks: [], ok: false };
+
+/* ---------- stato ---------- */
+let mine = store.get('pins', []).map(e => (e.e === null ? { ...e, e: Infinity } : e));
+let going = store.get('going', []);
+let myNotes = store.get('notes', {});
+let still = store.get('still', []);
+let nick = store.get('nick', '');
+let myMarks = store.get('marks', []);   // note lasciate da me (solo senza bacheca condivisa)
+let mvotes = store.get('mvotes', {});    // id nota → 1 utile, -1 inutile
+let pvotes = store.get('pvotes', {});    // id posto → 1 vale la visita, -1 si può saltare (per ora solo su questo dispositivo)
+let mode = 'pin';
+let when = boot.when ?? 0;            // 'now' oppure 0..6 = giorni da oggi
+const ALLC = Object.keys(CATS).concat('note');
+let only = null;                      // categoria scelta: null = tutte
+let cats = new Set(ALLC);
+let q = boot.q ?? '';
+let view = boot.view ?? 'map';
+let selected = null;
+let draft = { cat: 'incontri', start: 0, dur: 3 * H, at: null };
+window.claude?.hot?.snapshot?.(() => ({ when, q, view }));
+
+/* ---------- stile dei caratteri (in prova: si sceglie dal profilo) ---------- */
+const FONTS = { a: 'A · Elegante', b: 'B · Manifesto', c: 'C · Sagra' };
+let font = 'a'; /* scelta di grafica: stile A (Fraunces + Schibsted Grotesk + Caveat). B e C restano solo nel CSS */
+const setFont = f => { font = f; document.documentElement.className = document.documentElement.className.replace(/\bft-\w\b/g, '').trim() + ' ft-' + f; };
+setFont(font);
+
+/* ---------- tempo ---------- */
+const GG = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+const GGL = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const dayOff = t => { const a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(t); b.setHours(0, 0, 0, 0); return Math.round((b - a) / (24 * H)); };
+const dayName = t => { const o = dayOff(t), d = new Date(t); return o === 0 ? 'Oggi' : o === 1 ? 'Domani' : GG[d.getDay()] + ' ' + d.getDate(); };
+const span = e => e.c === 'poi' && !isFinite(e.e) ? 'Sempre' : e.f === 't' ? dayName(e.s) + ' · orario da verificare' : e.f === 'o' ? dayName(e.s) + ' dalle ' + hm(e.s) : dayName(e.s) + ' ' + hm(e.s) + ' → ' + (dayOff(e.e) !== dayOff(e.s) && e.e - e.s > 12 * H ? dayName(e.e) + ' ' : '') + hm(e.e);
+const isLive = e => isFinite(e.e) && e.f !== 't' && e.s <= Date.now() && e.e > Date.now();
+const left = e => Math.round((e.e - Date.now()) / M);
+const range = () => when === 'now' ? [Date.now(), Date.now() + 1] : when === 0 ? [Date.now(), day(1, 6)] : [day(when, 6), day(when + 1, 6)];
+const km = ll => {
+  const R = 6371, r = x => x * Math.PI / 180, a = TOWNS.ME;
+  const h = Math.sin(r(ll[1] - a[1]) / 2) ** 2 + Math.cos(r(a[1])) * Math.cos(r(ll[1])) * Math.sin(r(ll[0] - a[0]) / 2) ** 2;
+  return (2 * R * Math.asin(Math.sqrt(h))).toFixed(1).replace('.', ',') + ' km';
+};
+
+/* ---------- dati ---------- */
+/* Simboli: tutti con la stessa penna (art.js). La forma del timbro dice che cos'è, il disegno dice cosa trovi. */
+const D = (d, x = '') => `<svg class="art" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/>${x}</svg>`;
+const ART = Object.fromEntries(Object.entries(window.SF_ART || {}).map(([k, [d, x]]) => [k, D(d, x)]));
+const CSYM = { musica: 'nota', cultura: 'teatro', feste: 'bandierine', cibo: 'posate', sport: 'pallone', incontri: 'fumetti', poi: 'castello', utenti: 'puntina', note: 'foglietto' };
+const GSYM = { 'classica': 'pianoforte', 'pop sinfonico': 'pianoforte', 'concerto': 'chitarra', 'rock': 'chitarra', 'canzone d’autore': 'microfono', 'dj set': 'cuffie', 'elettronica': 'cuffie', 'funk': 'tamburo', 'jazz': 'tamburo', 'gospel': 'microfono',
+  'mostra': 'tavolozza', 'arte digitale': 'tavolozza', 'teatro': 'teatro', 'teatro ragazzi': 'teatro', 'musical': 'teatro', 'stand-up': 'microfono', 'letteratura': 'libro', 'circo': 'tendone', 'visita': 'segnavia', 'cinema': 'cinema', 'film': 'cinema', 'danza': 'danza', 'balletto': 'danza', 'conferenza': 'leggio', 'incontro': 'leggio', 'lezione': 'leggio',
+  'per bambini': 'palloncino', 'scienza': 'atomo', 'folk': 'chitarra' };
+const TSYM = [[/planetari/i, 'pianeta'], [/presep/i, 'presepe'], [/krampus|toifl|perchten/i, 'diavolo'], [/albero/i, 'alberello'], [/mercatin|creattiv/i, 'mercatino'], [/lantern|advent|candel/i, 'candela'], [/pattin/i, 'pattino'], [/marcia|corsa|bavisela|camminata/i, 'passi'],
+  [/aperitiv|vino|calic|brindisi/i, 'calice'], [/birr/i, 'birra'], [/trenino|treno/i, 'treno'], [/calcett|calcio|partita/i, 'pallone'], [/torneo|gara|trofeo/i, 'trofeo'], [/chitarr/i, 'chitarra'], [/concerto|live/i, 'nota']];
+/* famiglie dei posti: forma del timbro e colore del disegno */
+const FAM = {
+  storia: { n: 'Da vedere', x: 'città, castelli, chiese, musei, borghi', sh: 'tondo', col: '#C2410C' },
+  natura: { n: 'Natura', x: 'monti, laghi, grotte, riserve', sh: 'tondo', col: '#15803D' },
+  tipico: { n: 'Mestieri e sapori', x: 'musei di paese, botteghe, caffè storici', sh: 'tondo', col: '#0E7490' },
+  foto: { n: 'Da fotografare', x: 'panorami e scorci', sh: 'foto', col: '#1D4ED8' },
+  folklore: { n: 'Folklore', x: 'feste, riti e leggende', sh: 'sigillo', col: '#7C3AED' },
+  memoria: { n: 'Memoria', x: 'luoghi dove è successo qualcosa da ricordare', sh: 'memoria', col: '#FBF8EE' }
+};
+const KFAM = { citta: 'storia', castelli: 'storia', sacro: 'storia', musei: 'storia', archeologia: 'storia', borghi: 'storia', natura: 'natura', tipico: 'tipico', foto: 'foto', tradizioni: 'folklore', leggende: 'folklore', memoria: 'memoria' };
+const artOf = e => ART[e.art] || ART.panorama;
+const symKey = e => (!e.user && GSYM[(e.tag || '').toLowerCase()]) || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || CSYM[e.k || e.c] || 'nota';
+const sym = e => e.c === 'poi' && !e.user ? artOf(e) : ART[symKey(e)] || ART.nota;
+const csym = k => ART[CSYM[k]] || ART.nota;
+const stamp = (e, cls = '', extra = '') => `<span class="stamp sh-${e.sh || 'tondo'} ${cls}" style="--pc:${e.col || '#151515'}">${artOf(e)}${extra}</span>`;
+const PC = window.SF_POI_CATS || {}, LORE = window.SF_LORE || [];
+/* curiosità e folklore senza un punto preciso: schede richiudibili, raggruppate per tipo, collegate ai posti dove si raccontano */
+const LT = { creatura: 'Creature', fiaba: 'Fiabe', leggenda: 'Leggende', tradizione: 'Tradizioni', storia: 'Storie', lingua: 'Lingua', cibo: 'A tavola', natura: 'Natura' };
+/* una sola fonte indipendente: se i testi letti sono più d'uno lo diciamo, altrimenti i due link sembrano smentire la scritta */
+const V1 = a => (a || []).length > 1 ? 'testi della stessa origine, una sola fonte' : 'letto su una sola fonte';
+const PNAME = Object.fromEntries((window.SF_POI || []).map(x => [x.id, x.t]));
+const loreCard = x => `<details class="lore"><summary><h3>${esc(x.t)}</h3>${x.w ? `<span class="lore-w"><i class="ti ti-map-pin" aria-hidden="true"></i>${esc(x.w)}</span>` : ''}</summary><p>${esc(x.x)}</p>
+  ${(x.pl || []).some(id => PNAME[id]) ? `<div class="lore-pl"><span>Sulla mappa:</span>${x.pl.filter(id => PNAME[id]).map(id => `<button type="button" data-poi="${esc(id)}">${esc(PNAME[id])}</button>`).join('')}</div>` : ''}
+  <small>Fonti: ${(x.src || []).map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.n)}</a>`).join(' · ')}${x.v === 1 ? ` · <em>${V1(x.src)}</em>` : ''}</small></details>`;
+const loreBlock = L => Object.keys(LT).map(k => { const g = L.filter(x => (LT[x.tp] ? x.tp : 'storia') === k); return g.length ? `<div class="group is-sub">${LT[k]} · ${g.length}</div>${g.map(loreCard).join('')}` : ''; }).join('');
+const loreHit = t => { const n = t.trim().toLowerCase(); return n && n[0] !== '#' ? LORE.filter(x => (x.t + ' ' + x.x + ' ' + (x.w || '')).toLowerCase().includes(n)) : []; };
+const PLACES = (window.SF_POI || []).map(x => ({ id: x.id, c: 'poi', t: x.t, s: 0, e: Infinity, p: x.p, a: x.a || x.p, ll: [x.lon, x.lat], d: x.d, g: 0, tag: (PC[x.k] || {}).n || x.tag, art: x.art || (PC[x.k] || {}).art, pic: x.pic, srcs: x.src, own: true,
+  pk: x.k, r: x.r || 2, fur: x.fur, st: x.st, wn: x.wn, nt: x.nt, web: x.web, v: x.v, fam: KFAM[x.k] || 'storia', sh: FAM[KFAM[x.k] || 'storia'].sh, col: FAM[KFAM[x.k] || 'storia'].col }));
+if (PLACES.length) EVENTS.push(...PLACES);
+const all = () => (cloud ? EVENTS.filter(e => !e.demo).concat(R.pins) : EVENTS.concat(mine)).filter(e => e.e > Date.now());
+const byId = id => all().find(e => e.id === id);
+const slug = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const HALIAS = { '#perbambini': '#piccoli' };   // la sezione si chiama «Per i più piccoli» (Roberto, 22/12)
+const hash = e => { const h = e.h || (e.tag && !e.user && e.c !== 'poi' ? '#' + slug(e.tag) : ''); return HALIAS[h] || h; };
+const byHash = h => { q = q.trim().toLowerCase() === h ? '' : h; $('q').value = q; };
+const text = e => (e.t + ' ' + e.p + ' ' + (e.a || '') + ' ' + (e.tag || '') + ' ' + hash(e) + ' ' + e.d + ' ' + CATS[e.c].n + ' ' + (e.user || '') + ' ' + (e.st || '') + ' ' + (e.fur || '') + ' ' + (e.wn || '') + (e.kids ? ' per bambini bimbi famiglie piccoli per i più piccoli' : '') + (e.price && e.price[0] === 'f' ? ' gratis gratuito' : '')).toLowerCase();
+function visible() {
+  const [a, b] = range(), needle = q.trim().toLowerCase();
+  return all().filter(e => (only === 'kids' ? e.kids : cats.has(e.c)) && (needle ? text(e).includes(needle) : !isFinite(e.e) || (e.s < b && e.e > a)))
+    .sort((x, y) => (isLive(y) - isLive(x)) || (star(y) - star(x)) || (isFinite(y.e) - isFinite(x.e)) || (tier(y) - tier(x)) || x.s - y.s);
+}
+const star = e => e.c === 'musica' || e.c === 'cultura';
+const roadKm = ll => { const R = 6371, r = x => x * Math.PI / 180, a = TOWNS.ME;
+  const h = Math.sin(r(ll[1] - a[1]) / 2) ** 2 + Math.cos(r(a[1])) * Math.cos(r(ll[1])) * Math.sin(r(ll[0] - a[0]) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h)) * 1.3; };
+const trip = e => { const k = roadKm(e.ll); if (k < 1.5) return 'circa ' + Math.max(2, Math.round(k * 12)) + ' min a piedi';
+  const m = Math.round((k / (k > 25 ? 65 : 40)) * 60 / 5) * 5 || 5; return 'circa ' + (m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min') + ' in auto'; };
+const gmaps = e => 'https://www.google.com/maps/dir/?api=1&destination=' + e.ll[1] + ',' + e.ll[0];
+const osm = e => 'https://www.openstreetmap.org/?mlat=' + e.ll[1] + '&mlon=' + e.ll[0] + '#map=17/' + e.ll[1] + '/' + e.ll[0];
+const PR = { f: ['gift', 'Gratis'], p: ['ticket', 'A pagamento'], s: ['ticket-off', 'Tutto esaurito'] };
+const kid = (e, long) => e.kids ? `<span class="price kid">${ART.palloncino}${long ? 'Per i più piccoli' : 'Piccoli'}</span>` : '';
+const price = (e, long) => e.price ? `<span class="price ${e.price[0]}"><i class="ti ti-${PR[e.price[0]][0]}" aria-hidden="true"></i>${PR[e.price[0]][1]}${long && e.price[1] ? ' · ' + esc(e.price[1]) : ''}</span>`
+  : long && !e.user && isFinite(e.e) ? '<span class="price"><i class="ti ti-help" aria-hidden="true"></i>Prezzo non indicato</span>' : '';
+const count = e => cloud ? (R.go[e.id] || 0) : e.g + (going.includes(e.id) ? 1 : 0);
+/* Regola: gli eventi e i posti sono veri; tutto ciò che è inventato per mostrare come funziona porta il bollino ESEMPIO. */
+const ES = (cls = '', t = 'Esempio') => `<span class="esempio ${cls}">${t}</span>`;
+const fakeN = e => !cloud && e.g > 0;   // presenze di esempio
+const es = e => fakeN(e) ? '<em class="es" title="Numero di esempio">es.</em>' : '';
+const notes = id => cloud ? (R.notes[id] || []) : (NOTES[id] || []).map(([u, t]) => ({ u, t, demo: true })).concat(myNotes[id] || []);
+const me = () => nick.trim() || 'tu';
+
+/* ---------- bacheca condivisa ---------- */
+const fail = err => { console.warn(err); toast(err?.status === 422 || /anonymous/i.test(err?.message || '') ? 'Accesso non ancora attivo: riprova tra poco.' : 'Non riesco a salvare: controlla la connessione.'); return sync(); };
+const needNick = () => { if (!cloud || nick.trim()) return false; close(); setView('me'); toast('Prima scegli un soprannome.'); setTimeout(() => $('nick')?.focus(), 50); return true; };
+async function sync() {
+  if (!cloud) return;
+  try {
+    const d = await cloud.pull(), uid = cloud.uid();
+    R.pins = d.pins.map(r => ({ id: r.id, c: 'utenti', k: r.kind, user: r.profiles?.nick || 'qualcuno', mine: r.author === uid, t: r.title, s: +new Date(r.starts_at), e: +new Date(r.ends_at),
+      p: r.place || 'Punto sulla mappa', a: r.address || '', tag: r.kind === 'poi' ? 'Posto' : CATS[r.kind].n, ll: [r.lon, r.lat], d: r.descr || '', g: 0, h: r.tag || '' }));
+    R.go = {}; R.mine = new Set(); d.goings.forEach(g => { R.go[g.target] = (R.go[g.target] || 0) + 1; if (g.who === uid) R.mine.add(g.target); });
+    going = [...R.mine]; store.set('going', going);
+    R.notes = {}; d.notes.forEach(n => (R.notes[n.target] ||= []).push({ u: n.profiles?.nick || 'qualcuno', t: n.body }));
+    R.still = {}; still = []; d.stills.forEach(x => { if (x.yes) R.still[x.pin] = (R.still[x.pin] || 0) + 1; if (x.yes && x.who === uid) still.push(x.pin); });
+    R.marks = (d.marks || []).map(m => { const vs = (d.mark_votes || []).filter(v => v.mark === m.id);
+      return { id: m.id, t: m.body, ll: [m.lon, m.lat], u: m.profiles?.nick || 'qualcuno', mine: m.author === uid, at: +new Date(m.created_at), up: vs.filter(v => v.v > 0).length, dn: vs.filter(v => v.v < 0).length, my: vs.find(v => v.who === uid)?.v || 0 }; });
+    drawMarks();
+    R.ok = true;
+    if (selected && $('sayT') && !$('sayT').value && document.activeElement !== $('sayT') && byId(selected)) open(selected, false); else if (!selected || !byId(selected)) render();
+  } catch (err) { console.warn(err); }
+}
+
+/* ---------- filtri ---------- */
+function drawDays() {
+  const d0 = new Date();
+  $('days').innerHTML = `<button class="now ${when === 'now' ? 'is-on' : ''}" data-w="now" aria-label="Adesso: solo quello che è in corso"><span>Ora</span><b><i class="live-dot" aria-hidden="true"></i></b></button>` +
+    [0, 1, 2, 3, 4, 5, 6].map(o => { const d = new Date(d0); d.setDate(d.getDate() + o); const n = o === 0 ? 'Oggi' : GG[d.getDay()];
+      return `<button data-w="${o}" class="${when === o ? 'is-on' : ''}" aria-label="${o === 1 ? 'Domani, ' : ''}${n} ${d.getDate()}"><span>${n}</span><b>${d.getDate()}</b></button>`; }).join('');
+}
+$('days').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; when = b.dataset.w === 'now' ? 'now' : +b.dataset.w; drawDays(); render();
+  if (!only && !q.trim() && view === 'map' && !visible().some(e => isFinite(e.e) && !e.demo)) { const nx = nextDay(); if (nx) toast(`${when === 'now' ? 'Adesso niente in corso' : 'Per questo giorno ancora niente'}. Il primo è ${nx.n}.`); } };
+function drawCats() {
+  const chip = (k, i, n) => `<button class="sf-chip c-${k} ${!only || only === k ? 'is-on' : ''}" data-c="${k}" aria-pressed="${only === k}">${csym(k)}${n}</button>`;
+  $('cats').innerHTML = (only ? '<button class="sf-chip all" data-c=""><i class="ti ti-x" aria-hidden="true"></i>Tutte</button>' : '') +
+    Object.entries(CATS).map(([k, c]) => chip(k, c.i, c.n)).join('') +
+    `<button class="sf-chip c-kids is-special ${!only || only === 'kids' ? 'is-on' : ''}" data-c="kids" aria-pressed="${only === 'kids'}">${ART.palloncino}Per i più piccoli</button>` + chip('note', 'note', 'Note');
+}
+const setOnly = k => { only = k || null; cats = new Set(only ? [only] : ALLC); drawCats(); if (only && only !== 'note') closeMark(); render();
+  if (only) $('cats').querySelector(`[data-c="${only}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); else $('cats').scrollLeft = 0;
+  if (only && only !== 'note' && !visible().length) { const nx = nextDay(); toast(`Niente in “${only === 'kids' ? 'Per i più piccoli' : CATS[only].n}” ${when === 'now' ? 'adesso' : 'per questo giorno'}${nx ? '. Il primo è ' + nx.n + '.' : ': prova un altro giorno.'}`); } };
+const nextDay = () => { if (only === 'note' || only === 'poi' || q.trim()) return null; const keep = when;
+  for (const o of (typeof keep === 'number' ? [0, 1, 2, 3, 4, 5, 6].map(i => (keep + 1 + i) % 7) : [0, 1, 2, 3, 4, 5, 6])) { if (o === keep) continue; when = o; const hit = visible().some(e => isFinite(e.e) && !e.demo); if (hit) { when = keep; const d = new Date(); d.setDate(d.getDate() + o); return { o, n: o === 0 ? 'oggi' : o === 1 ? 'domani' : GGL[d.getDay()] + ' ' + d.getDate() }; } }
+  when = keep; return null; };
+const showCat = k => { if (!cats.has(k)) setOnly(null); };
+$('cats').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const k = b.dataset.c; setOnly(!k || only === k ? null : k); };
+drawCats();
+$('q').value = q;
+$('q').oninput = () => { q = $('q').value; render(); };
+
+/* ---------- mappa ---------- */
+const base = new URL('.', location.href).href;
+/* Le tessere della mappa (OpenStreetMap, ridotte ai soli strati usati) sono impacchettate in pochi file
+   map/*.json: chiave "z/x/y", valore tessera gzip in base64. Nell'app vera arriveranno da un server di mappe. */
+const getJson = u => fetch(base + u).then(r => r.ok ? r.json() : Promise.reject(new Error('map ' + r.status)));
+const packs = {}, getPack = k => packs[k] ||= getJson('map/' + k + '.json');
+const tileIndex = getJson('map/index.json');
+const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+maplibregl.addProtocol('sf', async p => {
+  const path = p.url.slice(5);
+  if (path.startsWith('fonts/')) { const g = (await getPack('fonts'))[path.slice(6, -4)]; return { data: g ? bytes(g).buffer : new ArrayBuffer(0) }; }
+  const key = path.slice(6, -4), k = (await tileIndex)[key];
+  if (!k) return { data: new ArrayBuffer(0) };
+  const stream = new Blob([bytes((await getPack(k))[key])]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return { data: await new Response(stream).arrayBuffer() };
+});
+/* mappa come foglio stampato: carta, inchiostro, due colori piatti e retini */
+const PAL = { paper: '#E9E2CE', white: '#FBF8EE', ink: '#151515', soft: '#5E5A50', pale: '#9A9483', water: '#8FB6EF', waterInk: '#3F6FD8', wood: '#D2E0B5', woodInk: '#3F9A63', built: '#DDD3B8', rock: '#DAD5C5', wall: getComputedStyle(document.documentElement).getPropertyValue('--wall').trim() || '#B9C8E0', acid: '#D4FF00', hot: '#FF2E88' };
+const PAT = {
+  'p-paper': (c, s) => { c.fillStyle = PAL.paper; c.fillRect(0, 0, s, s); for (let i = 0; i < 900; i++) { c.fillStyle = i % 3 ? 'rgba(60,50,20,.05)' : 'rgba(255,255,255,.16)'; c.fillRect(Math.random() * s, Math.random() * s, Math.random() < .2 ? 1.5 : .8, .8); } },
+  'p-wood': (c, s) => { c.fillStyle = PAL.woodInk; [[2, 2], [8, 8]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 1.15, 0, 7); c.fill(); }); },
+  'p-wet': (c, s) => { c.fillStyle = PAL.waterInk; [[3, 3], [9, 9]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 1, 0, 7); c.fill(); }); },
+  'p-water': (c, s) => { c.strokeStyle = PAL.waterInk; c.globalAlpha = .5; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 3); c.quadraticCurveTo(3, 1, 6, 3); c.quadraticCurveTo(9, 5, 12, 3); c.stroke(); c.beginPath(); c.moveTo(-6, 9); c.quadraticCurveTo(-3, 7, 0, 9); c.quadraticCurveTo(3, 11, 6, 9); c.quadraticCurveTo(9, 7, 12, 9); c.stroke(); },
+  'p-rock': (c, s) => { c.strokeStyle = PAL.pale; c.globalAlpha = .55; c.lineWidth = .8; [-12, -6, 0, 6, 12].forEach(o => { c.beginPath(); c.moveTo(o, 12); c.lineTo(o + 12, 0); c.stroke(); }); },
+  'p-built': (c, s) => { c.strokeStyle = PAL.soft; c.globalAlpha = .28; c.lineWidth = .7; [-8, -4, 0, 4, 8, 12].forEach(o => { c.beginPath(); c.moveTo(o, 0); c.lineTo(o + 12, 12); c.stroke(); }); }
+};
+const pat = id => { const s = id === 'p-paper' ? 128 : 12, cv = document.createElement('canvas'); cv.width = cv.height = s * 2; const c = cv.getContext('2d'); c.scale(2, 2); PAT[id](c, s);
+  return { width: s * 2, height: s * 2, data: new Uint8Array(c.getImageData(0, 0, s * 2, s * 2).data.buffer) }; };
+const W = (a, b, c, d) => ['interpolate', ['exponential', 1.5], ['zoom'], a, b, c, d];
+const road = (id, cls, color, w, minzoom = 6) => ({ id, type: 'line', source: 'o', 'source-layer': 'transportation', minzoom,
+  filter: ['in', ['get', 'class'], ['literal', cls]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': w } });
+const label = (id, cls, minzoom, size, color, font = 'NotoSansBold') => ({ id, type: 'symbol', source: 'o', 'source-layer': 'place', minzoom,
+  filter: ['in', ['get', 'class'], ['literal', cls]],
+  layout: { 'text-field': ['get', 'name'], 'text-font': [font], 'text-size': size, 'text-transform': 'uppercase', 'text-letter-spacing': 0.12, 'text-max-width': 7, 'symbol-sort-key': ['get', 'rank'], 'text-padding': 6 },
+  paint: { 'text-color': color, 'text-halo-color': PAL.paper, 'text-halo-width': 1.8 } });
+const cover = (id, layer, filter, color, pattern) => [{ id, type: 'fill', source: 'o', 'source-layer': layer, ...(filter ? { filter } : {}), paint: { 'fill-color': color } }]
+  .concat(pattern ? [{ id: id + '-retino', type: 'fill', source: 'o', 'source-layer': layer, ...(filter ? { filter } : {}), paint: { 'fill-pattern': pattern } }] : []);
+const style = {
+  version: 8, glyphs: 'sf://fonts/{fontstack}-{range}.pbf',
+  sources: { o: { type: 'vector', tiles: ['sf://tiles/{z}/{x}/{y}.pbf'], minzoom: 6, maxzoom: 12, bounds: [12.3, 45.55, 13.95, 46.67],
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · Icone: <a href="https://lucide.dev/">Lucide</a>, <a href="https://tabler.io/icons">Tabler</a>' } },
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': PAL.paper } },
+    ...cover('rock', 'landcover', ['in', ['get', 'class'], ['literal', ['rock', 'ice', 'sand']]], PAL.rock, 'p-rock'),
+    ...cover('wood', 'landcover', ['==', ['get', 'class'], 'wood'], PAL.wood, 'p-wood'),
+    ...cover('wet', 'landcover', ['==', ['get', 'class'], 'wetland'], '#CFE0D8', 'p-wet'),
+    ...cover('built', 'landuse', ['in', ['get', 'class'], ['literal', ['residential', 'industrial', 'commercial', 'retail', 'suburb', 'neighbourhood']]], PAL.built, 'p-built'),
+    ...cover('water', 'water', null, PAL.water, 'p-water'),
+    { id: 'coast', type: 'line', source: 'o', 'source-layer': 'water', paint: { 'line-color': PAL.waterInk, 'line-width': W(7, 0.6, 14, 1.6), 'line-opacity': 0.8 } },
+    { id: 'river', type: 'line', source: 'o', 'source-layer': 'waterway', layout: { 'line-cap': 'round' }, paint: { 'line-color': PAL.waterInk, 'line-width': W(8, 0.7, 14, 4.5), 'line-opacity': 0.75 } },
+    { id: 'border', type: 'line', source: 'o', 'source-layer': 'boundary', filter: ['all', ['<=', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': PAL.soft, 'line-width': 1.3, 'line-dasharray': [5, 3, 1, 3] } },
+    { id: 'runway', type: 'line', source: 'o', 'source-layer': 'aeroway', filter: ['==', ['get', 'class'], 'runway'], paint: { 'line-color': PAL.pale, 'line-width': W(10, 1, 14, 12) } },
+    road('minor-b', ['minor', 'service'], PAL.pale, W(11, 0.5, 14, 4.6), 11),
+    { id: 'rail', type: 'line', source: 'o', 'source-layer': 'transportation', minzoom: 8, filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': PAL.ink, 'line-width': 1.1, 'line-dasharray': [6, 3] } },
+    road('tertiary-b', ['tertiary'], PAL.soft, W(9, 0.5, 14, 6.6), 9),
+    road('secondary-b', ['secondary'], '#55524A', W(7, 0.5, 14, 8.6)),
+    road('primary-b', ['primary', 'trunk'], '#2B2925', W(6, 0.8, 14, 10.6)),
+    road('motorway-b', ['motorway'], PAL.ink, W(6, 1.7, 14, 13.5)),
+    road('minor', ['minor', 'service'], PAL.white, W(12.5, 0.3, 14, 2.8), 12.5),
+    road('tertiary', ['tertiary'], PAL.white, W(12, 0.4, 14, 4.4), 12),
+    road('secondary', ['secondary'], PAL.white, W(11, 0.4, 14, 6.2), 11),
+    road('primary', ['primary', 'trunk'], PAL.white, W(10, 0.4, 14, 7.8), 10),
+    road('motorway', ['motorway'], PAL.acid, W(7.5, 0.7, 14, 10), 7.5),
+    { id: 'peak', type: 'symbol', source: 'o', 'source-layer': 'mountain_peak', minzoom: 10, filter: ['all', ['==', ['get', 'class'], 'peak'], ['<=', ['get', 'rank'], 2]],
+      layout: { 'text-field': ['concat', '▲ ', ['get', 'name']], 'text-font': ['NotoSansRegular'], 'text-size': 10, 'text-max-width': 8 }, paint: { 'text-color': PAL.soft, 'text-halo-color': PAL.paper, 'text-halo-width': 1.2 } },
+    { id: 'wname', type: 'symbol', source: 'o', 'source-layer': 'water_name', filter: ['==', ['geometry-type'], 'Point'],
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['NotoSansRegular'], 'text-size': 11, 'text-letter-spacing': 0.15, 'text-max-width': 6 }, paint: { 'text-color': '#234FB4', 'text-halo-color': PAL.water, 'text-halo-width': 1.2 } },
+    { id: 'street', type: 'symbol', source: 'o', 'source-layer': 'transportation_name', minzoom: 11.5,
+      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name'], ['get', 'ref']], 'text-font': ['NotoSansRegular'], 'text-size': W(12, 10, 14.5, 13), 'symbol-spacing': 260, 'text-max-angle': 40 },
+      paint: { 'text-color': PAL.ink, 'text-halo-color': PAL.white, 'text-halo-width': 1.5 } },
+    label('hamlet', ['hamlet', 'suburb'], 12.5, 10, PAL.soft, 'NotoSansRegular'),
+    label('village', ['village'], 10, W(10, 10, 14, 13), PAL.soft, 'NotoSansRegular'),
+    label('town', ['town'], 8, W(8, 10, 14, 16), '#2B2925'),
+    label('city', ['city'], 6, W(6, 12, 14, 22), PAL.ink)
+  ]
+};
+const map = new maplibregl.Map({ container: 'map', style, bounds: [[12.3, 45.55], [13.95, 46.67]], fitBoundsOptions: { padding: wide.matches ? { top: 40, bottom: 92, left: 40, right: 48 } : { top: Math.round(($('count')?.getBoundingClientRect().bottom || 196) + 4), bottom: Math.round(Math.min(205, innerHeight * .3)), left: 10, right: 16 } },
+  minZoom: 6.5, maxZoom: 14.5, maxBounds: [[10.9, 44.5], [15.4, 47.7]], dragRotate: false, pitchWithRotate: false, attributionControl: false });
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+map.touchZoomRotate.disableRotation();
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+map.on('error', e => console.warn('mappa:', e.error?.message || e));
+const meEl = document.createElement('div'); meEl.className = 'me'; meEl.title = 'Tu: per ora il punto è fisso su Udine centro'; meEl.innerHTML = '<span>tu · per ora fisso a Udine</span>';
+new maplibregl.Marker({ element: meEl }).setLngLat(TOWNS.ME).addTo(map);
+
+const line = e => { const src = map.getSource('line'); if (!src) return;
+  src.setData({ type: 'FeatureCollection', features: e ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: [TOWNS.ME, e.ll] }, properties: {} }] : [] }); };
+map.on('load', () => {
+  /* il Friuli è un foglio ritagliato a forbice e attaccato al muro: fuori c'è il muro, sotto due fogli colorati */
+  const E = window.SF_EDGE;
+  if (E) {
+    map.addSource('edge', { type: 'geojson', data: E.mask });
+    map.addLayer({ id: 'edge-acid', type: 'fill', source: 'edge', paint: { 'fill-color': PAL.acid, 'fill-antialias': false } });
+    const SH = wide.matches ? 6 : 4; /* spessore dell'ombra: più sottile su telefono, dove il foglio è piccolo */
+    map.addLayer({ id: 'edge-hot', type: 'fill', source: 'edge', paint: { 'fill-color': PAL.hot, 'fill-translate': [SH, SH], 'fill-antialias': false } });
+    map.addSource('sheet', { type: 'geojson', data: E.sheet });
+    map.addLayer({ id: 'edge-in', type: 'line', source: 'sheet', paint: { 'line-color': PAL.ink, 'line-width': 2.5 } }, 'edge-acid');
+    map.addLayer({ id: 'edge-wall', type: 'fill', source: 'edge', paint: { 'fill-color': PAL.wall, 'fill-translate': [SH * 2, SH * 2], 'fill-antialias': false } });
+    map.addLayer({ id: 'edge-out', type: 'line', source: 'sheet', paint: { 'line-color': PAL.ink, 'line-width': 1.5, 'line-translate': [SH * 2, SH * 2] } });
+    E.tapes.forEach(([lo, la, rot]) => { const el = document.createElement('div'); el.className = 'tape-m'; el.innerHTML = `<span style="transform:rotate(${rot}deg)"></span>`;
+      new maplibregl.Marker({ element: el, anchor: 'center', offset: [6, 6] }).setLngLat([lo, la]).addTo(map); });
+  }
+  /* nomi delle zone scritti a mano */
+  [['Carnia', 12.93, 46.46, -6, 1], ['Val Canale', 13.44, 46.5, 4], ['Alpi Giulie', 13.5, 46.39, -3, 1], ['Dolomiti Friulane', 12.52, 46.32, 5, 1], ['Magredi', 12.78, 46.05, -4], ['Valli del Natisone', 13.53, 46.15, 6],
+    ['Collio', 13.5, 45.985, -5], ['Carso', 13.71, 45.775, -8], ['Laguna di Marano', 13.15, 45.732, 3], ['Laguna di Grado', 13.41, 45.712, -3], ['Golfo di Trieste', 13.56, 45.625, -4, 1], ['Bassa friulana', 13.2, 45.86, 3]].forEach(([t, lo, la, rot, big]) => {
+    const el = document.createElement('div'); el.className = 'area' + (big ? '' : ' is-minor'); el.innerHTML = `<span style="transform:rotate(${rot}deg)">${t}</span>`;
+    new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lo, la]).addTo(map);
+  });
+  map.addSource('poi', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(e => ({ type: 'Feature', geometry: { type: 'Point', coordinates: e.ll }, properties: { id: e.id, col: e.fam === 'memoria' ? '#44403C' : e.col } })) } });
+  map.addLayer({ id: 'poi-dots', type: 'circle', source: 'poi', maxzoom: DOTS_Z, filter: ['in', ['get', 'id'], ['literal', []]],
+    paint: { 'circle-radius': W(7, 2.4, 9.4, 4), 'circle-color': '#FBF8EE', 'circle-stroke-color': ['get', 'col'], 'circle-stroke-width': W(7, 1.3, 9.4, 1.9) } });
+  map.on('mousemove', 'poi-dots', () => { map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', 'poi-dots', () => { map.getCanvas().style.cursor = ''; });
+  map.addSource('line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'line', type: 'line', source: 'line', paint: { 'line-color': PAL.hot, 'line-width': 3, 'line-dasharray': [2, 1.6] } });
+});
+let markers = [];
+/* Gerarchia: più gente dice "ci vado", più il pin è grande. Sopra le 100 persone mostra anche il numero. */
+const tier = e => { const n = count(e); return n >= 100 ? 3 : n >= 50 ? 2 : n >= 25 ? 1 : 0; };
+const SIZE = [[36, 20], [42, 23], [50, 28], [58, 32]], DOTS_Z = 9.4;
+function pinHtml(e) {
+  if (e.c === 'poi' && !e.user) return stamp(e, `poi-art ${selected === e.id ? 'is-selected' : ''} ${e.r === 1 ? 'is-top' : ''}`, (selected === e.id ? `<span class="sf-pin__title">${esc(e.t)}</span>` : '') + (pvotes[e.id] > 0 ? '<i class="liked" aria-hidden="true"></i>' : ''));
+  const sel = selected === e.id, live = isLive(e), exp = live && left(e) <= 30, t = tier(e), [w, f] = SIZE[t];
+  const cls = ['sf-pin', 'c-' + e.c, sel ? 'is-selected' : '', e.user ? 'is-user' : '', exp ? 'is-expiring' : '', 't' + t, e.ph ? 'has-ph' : ''].join(' ');
+  const state = exp ? `<span class="sf-pin__state sf-tag">-${left(e)}'</span>`
+    : live ? `<span class="sf-pin__ring"></span><span class="sf-pin__state sf-tag"><span class="sf-dot" aria-hidden="true"></span>Live</span>` : '';
+  const kind = e.user && e.k ? `<span class="pin-k c-${e.k}" aria-hidden="true"></span>` : '';
+  const crowd = t >= 2 ? `<span class="pin-n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : '';
+  return `<div class="${cls}" style="--size-pin:${w}px;--size-pin-selected:${Math.max(48, w + 6)}px;font-size:${f}px">${sel ? `<span class="sf-pin__title">${esc(e.t)}</span>` : ''}${state}${kind}${e.ph ? `<img class="pin-ph" src="${esc(e.ph)}" alt="">` : sym(e)}${crowd}${e.demo ? ES('is-pin') : ''}${hash(e) && !sel ? `<span class="pin-h">${esc(hash(e))}</span>` : ''}</div>`;
+}
+const isPlace = e => e.c === 'poi' && !e.user;
+function drawPins(list) {
+  markers.forEach(m => m.remove()); markers = [];
+  const groups = [], z = map.getZoom(), allPlaces = only === 'poi' || !!q.trim();
+  /* i luoghi fissi non devono affollare: da lontano solo i luoghi simbolo, gli altri compaiono avvicinandosi */
+  if (map.getLayer('poi-dots')) map.setFilter('poi-dots', ['in', ['get', 'id'], ['literal', allPlaces ? [] : list.filter(e => isPlace(e) && e.r !== 1 && e.id !== selected).map(e => e.id)]]);
+  list = list.filter(e => !isPlace(e) || e.id === selected || allPlaces || (e.r === 1 ? z >= 6.8 : z >= DOTS_Z));
+  list.slice().sort((a, b) => (b.id === selected) - (a.id === selected) || (a.r || 0) - (b.r || 0) || count(b) - count(a)).forEach(e => {
+    const p = map.project(e.ll);
+    const g = e.id === selected ? null : groups.find(g => !g.solo && g.place === isPlace(e) && Math.hypot(g.p.x - p.x, g.p.y - p.y) < (g.place ? (z < 8 ? 20 : 26) : 30 + SIZE[tier(g.items[0])][0] / 4));
+    g ? g.items.push(e) : groups.push({ p, items: [e], solo: e.id === selected, place: isPlace(e) });
+  });
+  groups.forEach(g => {
+    const e = g.items[0], el = document.createElement('div');
+    el.className = 'mk'; el.tabIndex = 0; el.setAttribute('role', 'button');
+    if (g.items.length > 1) {
+      el.setAttribute('aria-label', g.items.length + (g.place ? ' posti vicini' : ' eventi vicini'));
+      const tot = g.items.reduce((n, x) => n + count(x), 0), big = tot >= 100 ? 50 : tot >= 50 ? 44 : 36;
+      el.innerHTML = `<div class="sf-cluster" style="width:${big}px;height:${big}px"><span class="c-${g.items[0].c}"></span><span class="c-${g.items[1].c}"></span><b>${g.items.length}</b></div>`;
+      if (g.place) el.innerHTML = stamp(e, `poi-art ${e.r === 1 ? 'is-top' : ''}`, `<b class="poi-n">${g.items.length}</b>`);
+      el.onclick = ev => { ev.stopPropagation();
+        const b = new maplibregl.LngLatBounds(); g.items.forEach(x => b.extend(x.ll));
+        map.getZoom() > 13.5 ? open(e.id) : map.fitBounds(b, { padding: 120, maxZoom: 14, animate: !calm.matches }); };
+    } else {
+      el.setAttribute('aria-label', e.t);
+      el.innerHTML = pinHtml(e);
+      el.onclick = ev => { ev.stopPropagation(); open(e.id); };
+    }
+    el.onkeydown = ev => { if (ev.key === 'Enter') el.click(); };
+    const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] }).setLngLat(g.items.length > 1 ? g.items[0].ll : e.ll).addTo(map);
+    el.style.zIndex = e.id === selected ? 9 : g.place ? 0 : (g.items.length > 1 ? 1 : 2 + tier(e)) + (isLive(e) ? 1 : 0);
+    markers.push(m);
+  });
+}
+const zoomTag = () => { $('map').dataset.z = Math.floor(map.getZoom()); };
+map.on('zoom', zoomTag); zoomTag();
+map.on('styleimagemissing', e => { if (PAT[e.id] && !map.hasImage(e.id)) map.addImage(e.id, pat(e.id), { pixelRatio: 2 }); });
+map.on('zoomend', () => { drawPins(visible()); drawMarks(); });
+map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); a?.classList.remove('maplibregl-compact-show'); a?.removeAttribute('open'); });
+map.on('click', ev => { addMenu(false);
+  if ($('place').classList.contains('is-on')) return;
+  const f = map.getLayer('poi-dots') && map.queryRenderedFeatures([[ev.point.x - 11, ev.point.y - 11], [ev.point.x + 11, ev.point.y + 11]], { layers: ['poi-dots'] })[0];
+  if (f) return open(f.properties.id);
+  if (selected) close(); });
+function focusOn(e) {
+  const r = map.getContainer().getBoundingClientRect();
+  const o = { center: e.ll, zoom: Math.max(map.getZoom(), 13.2), offset: wide.matches ? [Math.min(210, r.width / 4), 0] : [0, ((document.querySelector('header').getBoundingClientRect().bottom + (document.querySelector('.sf-sheet')?.getBoundingClientRect().top ?? r.height * 0.5)) / 2 + 14) - r.height / 2] };
+  calm.matches ? map.jumpTo(o) : map.easeTo({ ...o, duration: 500 });
+}
+
+/* ---------- scheda evento ---------- */
+let full = false, fresh = null;
+function sheet(html) {
+  const keep = html && document.querySelector('.sf-sheet') ? document.querySelector('.sf-sheet').scrollTop : 0; if (!html) full = false;
+  $('sheetWrap').innerHTML = html ? `<div class="sf-sheet ${full ? 'is-full' : ''}"><button class="sf-sheet__grip" id="grip" aria-label="Allarga o riduci la scheda"></button>${html}</div>` : ''; $('dock').hidden = !!html;
+  const el = document.querySelector('.sf-sheet'); if (!el) return;
+  el.scrollTop = keep;
+  const set = v => { full = v; el.classList.toggle('is-full', v); };
+  let y0 = null;
+  $('grip').onclick = () => set(!full);
+  el.addEventListener('touchstart', ev => { y0 = el.scrollTop <= 0 || ev.target.id === 'grip' ? ev.touches[0].clientY : null; }, { passive: true });
+  el.addEventListener('touchend', ev => { if (y0 === null) return; const dy = ev.changedTouches[0].clientY - y0; y0 = null;
+    if (dy < -50 && !full) set(true); else if (dy > 70 && el.scrollTop <= 0) full ? set(false) : close(); }, { passive: true });
+}
+let tt; function toast(t) { $('toast').textContent = t; $('toast').classList.add('is-on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('is-on'), 2800); }
+function open(id, move = true) {
+  const e = byId(id); if (!e) return;
+  closeMark();
+  selected = id;
+  if (!wide.matches && view !== 'map') setView('map', false);
+  render();
+  const live = isLive(e), on = going.includes(id), ok = still.includes(id), ns = notes(id);
+  sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
+    <div class="sf-card__row"><span class="sf-cat c-${e.c}">${csym(e.c)}${CATS[e.c].n}</span>${hash(e) ? `<button class="genre hash" id="hb">${esc(hash(e))}</button>` : e.tag ? `<span class="genre">${esc(e.tag)}</span>` : ''}
+    ${live ? (left(e) <= 30 ? `<span class="sf-tag">Finisce tra ${left(e)}'</span>` : `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>Live</span>`) : ''}</div>
+    ${isPlace(e) ? stamp(e, 'in-sheet') : ''}${e.demo ? ES('is-big') : ''}<h2 class="sf-display-l" style="margin-top:12px">${esc(e.t)}</h2>${e.fur ? `<p class="fur">par furlan: ${esc(e.fur)}</p>` : ''}
+    ${on && isFinite(e.e) ? `<span class="stamp-go ${fresh === id ? 'is-new' : ''}" aria-hidden="true">Ci vado!</span>` : ''}<div class="sf-label">${esc(isPlace(e) ? (e.wn || e.p) : span(e))}</div>
+    ${isPlace(e) ? '' : `<div class="prices">${price(e, true)}${kid(e, true)}</div>`}
+    ${e.pic?.f ? `<figure class="shot"><span class="sf-card__tape" aria-hidden="true"></span><img src="${esc(e.pic.f)}" alt="${esc(e.pic.cap || e.t)}" loading="lazy" onerror="this.parentNode.hidden=true"><figcaption>${e.pic.cap ? esc(e.pic.cap) + ' · ' : ''}Foto: <a href="${esc(e.pic.pg)}" target="_blank" rel="noopener">${esc(e.pic.c)}</a></figcaption></figure>` : ''}
+    ${e.demo ? '<p class="sf-small es-why">Questo pin è inventato: serve solo a mostrare come si attacca un ritrovo.</p>' : ''}
+    ${e.ph ? `<figure class="shot"><span class="sf-card__tape" aria-hidden="true"></span><img src="${esc(e.ph)}" alt="Foto di ${esc(e.t)}"><figcaption>Foto di @${esc(e.mine ? me() : e.user)}</figcaption></figure>` : ''}
+    <p class="sf-body-l desc">${esc(e.d)}</p>
+    ${e.st ? `<div class="tale ${e.pk === 'memoria' ? 'is-sober' : ''}"><b>${e.pk === 'leggende' ? 'Si racconta che…' : e.pk === 'memoria' ? 'Cosa è successo qui' : 'La storia'}</b><p>${esc(e.st)}</p></div>` : ''}
+    ${isPlace(e) && LORE.some(x => (x.pl || []).includes(id)) ? `<div class="rel"><b>Si racconta da queste parti</b>${LORE.filter(x => (x.pl || []).includes(id)).map(x => `<details class="lore"><summary><h3>${esc(x.t)}</h3>${x.w ? `<span class="lore-w"><i class="ti ti-map-pin" aria-hidden="true"></i>${esc(x.w)}</span>` : ''}</summary><p>${esc(x.x)}</p><small>Fonti: ${(x.src || []).map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.n)}</a>`).join(' · ')}${x.v === 1 ? ` · <em>${V1(x.src)}</em>` : ''}</small></details>`).join('')}</div>` : ''}
+    ${e.nt ? `<p class="sf-small pnote"><i class="ti ti-info-circle" aria-hidden="true"></i>${esc(e.nt)}</p>` : ''}
+    ${e.pic && !e.pic.f ? `<p class="sf-small pnote"><i class="ti ti-photo" aria-hidden="true"></i><a href="${esc(e.pic.pg)}" target="_blank" rel="noopener">Guarda la foto su Wikimedia Commons</a> (${esc(e.pic.c)})</p>` : ''}
+    ${e.img?.length ? `<div class="shots">${e.img.map(g => `<figure><img src="${esc(g.u)}" alt="${esc(e.t)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true"><figcaption>${esc(g.c || '')}</figcaption></figure>`).join('')}</div>` : ''}
+    <div class="where"><i class="ti ti-map-pin" aria-hidden="true"></i><div><b>${esc(e.p)}</b><span>${esc(e.a || 'Punto segnato sulla mappa')}</span><small>${km(e.ll)} in linea d’aria da Udine centro · ${trip(e)}</small></div></div>
+    <div class="go">
+      <button class="sf-btn" id="cpA"><i class="ti ti-copy" aria-hidden="true"></i>Copia indirizzo</button>
+      <a class="sf-btn sf-btn--ghost" href="${osm(e)}" target="_blank" rel="noopener">Vedi su OpenStreetMap</a></div>
+    <div class="src sf-meta"><i class="ti ti-${e.user ? 'user-circle' : 'building'}" aria-hidden="true" style="font-size:18px"></i>${e.user ? '@' + esc(e.mine ? me() : e.user) : e.c === 'poi' ? (e.srcs?.length ? `<span>Fonti: ${e.srcs.map(x => `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)}</a>`).join(' · ')}${e.web ? ` · <a href="${esc(e.web)}" target="_blank" rel="noopener">sito ufficiale</a>` : ''}<em class="ver v${e.v}">${e.v === 2 ? 'confermato da più fonti' : e.v === 1 ? V1(e.srcs) : 'posizione verificata, storia da completare'}</em></span>` : 'Posto consigliato') : `<span>Fonte: ${e.src1 ? `<a href="${esc(e.src1.u)}" target="_blank" rel="noopener">${esc(e.src1.n)}</a>` : e.own ? '' : `<a href="${SRC.u}" target="_blank" rel="noopener">${esc(SRC.n)}</a>`}${e.src2 ? `${e.src1 || !e.own ? ' · confermato da ' : ''}<a href="${esc(e.src2.u)}" target="_blank" rel="noopener">${esc(e.src2.n)}</a>` : ''}</span>`}</div>
+    ${isPlace(e) ? `<div class="pvote" id="pv"><b>Ci sei stato? Dagli un voto</b><div><button data-v="1" class="${pvotes[id] > 0 ? 'is-on' : ''}" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button><button data-v="-1" class="${pvotes[id] < 0 ? 'is-on' : ''}" aria-pressed="${pvotes[id] < 0}">Si può saltare</button></div>
+      <small>${pvotes[id] ? 'Voto salvato su questo dispositivo. Quando la mappa sarà condivisa, i posti più votati saliranno in evidenza.' : 'Nessuno ha ancora votato questo posto: il tuo sarebbe il primo voto.'}</small></div>` : ''}
+    ${e.user && !e.mine ? `<div class="still"><p class="sf-small">È ancora così? ${cloud ? (R.still[id] || 0) : e.g + 2 + ok} ${(cloud ? (R.still[id] || 0) : 3) === 1 ? 'persona conferma' : 'persone confermano'}.${cloud ? '' : ' ' + ES('is-mini', 'numero di esempio')}</p><button class="sf-btn ${ok ? 'sf-btn--primary' : ''}" id="ok"><i class="ti ti-check" aria-hidden="true"></i>${ok ? 'Confermato' : 'C’è ancora'}</button><button class="sf-btn sf-btn--ghost" id="gone">Finito</button></div>` : ''}
+    <div class="sf-sheet__actions">${isFinite(e.e) && fakeN(e) ? `<span class="fake-n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}</span>${ES('is-mini', 'presenze di esempio')}` : ''}
+      <button class="sf-btn" id="share"><i class="ti ti-copy" aria-hidden="true"></i>Invita</button><span style="flex:1"></span>
+      ${e.mine ? `<button class="sf-btn sf-btn--ghost sf-btn--danger" id="del"><i class="ti ti-trash" aria-hidden="true"></i>Stacca</button>` : `<button class="sf-iconbtn" id="rep" aria-label="Segnala" style="color:var(--danger)"><i class="ti ti-flag" aria-hidden="true"></i></button>`}</div>
+    <div class="wall"><h3 class="sf-headline">Bacheca</h3>
+      ${ns.length ? ns.map(n => `<div class="note"><b>@${esc(n.u)}</b>${n.demo ? ES('is-mini', 'messaggio di esempio') : ''}<p>${esc(n.t)}</p></div>`).join('') : `<p class="sf-small" style="color:var(--text-secondary);margin:0">Ancora nessun messaggio. Scrivi il primo.</p>`}
+      <form class="say" id="say"><input class="sf-input" id="sayT" maxlength="120" placeholder="Scrivi sulla bacheca" aria-label="Scrivi sulla bacheca"><button class="sf-btn sf-btn--primary" aria-label="Attacca il messaggio"><i class="ti ti-send" aria-hidden="true"></i></button></form>
+    </div>
+    <div class="actbar">${isFinite(e.e) ? `<button class="sf-going ${on ? 'is-on' : ''}" id="go"><i class="ti ti-walk" aria-hidden="true"></i>${on ? 'Ci vai' : 'Ci vado'}${count(e) ? ` <b>${count(e)}</b>${es(e)}` : ''}</button>` : isPlace(e) && e.pk !== 'memoria' ? `<button class="sf-going ${pvotes[id] > 0 ? 'is-on' : ''}" id="pvq" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button>` : ''}<a class="sf-btn sf-btn--primary" href="${gmaps(e)}" target="_blank" rel="noopener"><i class="ti ti-route" aria-hidden="true"></i>Portami lì</a></div>`);
+  $('x').onclick = close;
+  if ($('pv')) $('pv').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const v = +b.dataset.v;
+    pvotes[id] === v ? delete pvotes[id] : pvotes[id] = v; store.set('pvotes', pvotes); open(id, false); toast(pvotes[id] > 0 ? 'Segnato: vale la visita.' : pvotes[id] < 0 ? 'Segnato: si può saltare.' : 'Voto tolto.'); };
+  if ($('pvq')) $('pvq').onclick = () => { pvotes[id] > 0 ? delete pvotes[id] : pvotes[id] = 1; store.set('pvotes', pvotes); open(id, false); toast(pvotes[id] > 0 ? 'Segnato: vale la visita.' : 'Voto tolto.'); };
+  if ($('hb')) $('hb').onclick = () => { byHash(hash(e)); close(); if (!wide.matches) setView('list'); };
+  $('cpA').onclick = () => { const t = e.a ? e.p + ', ' + e.a : e.ll[1] + ', ' + e.ll[0];
+    (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => toast('Indirizzo copiato.'), () => toast('Copia non riuscita: ' + t)); };
+  if ($('go')) $('go').onclick = () => { if (needNick()) return; fresh = on ? null : id; setTimeout(() => { fresh = null; }, 600); going = on ? going.filter(x => x !== id) : going.concat(id); store.set('going', going);
+    if (cloud) { R.go[id] = Math.max(0, (R.go[id] || 0) + (on ? -1 : 1)); cloud.go(id, !on).then(sync, fail); } open(id, false); };
+  if ($('ok')) $('ok').onclick = () => { if (needNick()) return; still = ok ? still.filter(x => x !== id) : still.concat(id); store.set('still', still);
+    if (cloud) { R.still[id] = Math.max(0, (R.still[id] || 0) + (ok ? -1 : 1)); cloud.still(id, !ok).then(sync, fail); } open(id, false); };
+  if ($('gone')) $('gone').onclick = () => { if (needNick()) return; if (cloud) cloud.still(id, false).then(sync, fail); toast('Grazie della segnalazione!'); };
+  if ($('rep')) $('rep').onclick = () => toast('Segnalazione ricevuta. Grazie!');
+  if ($('del')) $('del').onclick = () => { if (cloud) { R.pins = R.pins.filter(x => x.id !== id); cloud.delPin(id).then(sync, fail); } else { mine = mine.filter(x => x.id !== id); store.set('pins', mine); } close(); toast('Pin staccato.'); };
+  $('share').onclick = () => {
+    const t = `${e.t} — ${span(e)}, ${e.p}${e.a ? ' (' + e.a + ')' : ''}. Ci vediamo lì? (da Sfuei)\n${gmaps(e)}`;
+    (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => toast('Invito copiato: incollalo in chat.'), () => toast('Copia non riuscita su questo dispositivo.'));
+  };
+  $('say').onsubmit = ev => { ev.preventDefault(); const t = $('sayT').value.trim(); if (!t) return;
+    if (needNick()) return;
+    if (cloud) { (R.notes[id] ||= []).push({ u: me(), t }); cloud.say(id, t).then(sync, fail); } else { (myNotes[id] ||= []).push({ u: me(), t }); store.set('notes', myNotes); }
+    open(id, false); };
+  line(e);
+  if (move) focusOn(e);
+}
+function close() { selected = null; sheet(''); line(null); render(); }
+
+/* ---------- legenda: come si legge la mappa ---------- */
+function openLegend() {
+  closeMark(); addMenu(false); selected = null; line(null); if (!wide.matches && view !== 'map') setView('map', false); render();
+  const cat = k => `<span class="lg-i"><span class="sq c-${k}">${csym(k)}</span><b>${CATS[k].n}</b></span>`;
+  const FA = { storia: 'castello', natura: 'monte', tipico: 'tazzina', foto: 'panorama', folklore: 'maschera', memoria: 'lapide' };
+  const fam = f => `<span class="lg-i"><span class="stamp sh-${FAM[f].sh}" style="--pc:${FAM[f].col};--s:28px">${ART[FA[f]]}</span><span><b>${FAM[f].n}</b><small>${FAM[f].x}</small></span></span>`;
+  sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
+    <div class="legend"><h2 class="sf-title">Come si legge la mappa</h2>
+    <p class="sf-body lg-lead">La forma dice che cos’è. Il disegno dice cosa trovi.</p>
+    <h3>Succede in questi giorni</h3>
+    <p class="sf-small">Un <b>foglietto colorato</b> è un evento vero, con giorno e ora. Il colore è la categoria, il disegno il tipo di serata. Più gente ci va, più il foglietto è grande.</p>
+    <div class="lg-g">${['musica', 'cultura', 'feste', 'cibo', 'sport', 'incontri'].map(cat).join('')}</div>
+    <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-kids">${ART.palloncino}</span><span><b>Palloncino</b><small>adatto ai più piccoli, secondo la fonte dell’evento. Il cartellino «Per i più piccoli» in alto mostra solo quelli</small></span></span></div>
+    <div class="lg-g lg-col"><span class="lg-i"><span class="sq c-utenti is-user">${ART.puntina}</span><span><b>Foglietto rosa</b><small>l’ha attaccato una persona, e si stacca da solo quando finisce</small></span></span>
+      <span class="lg-i"><span class="dot l2" aria-hidden="true"></span><span><b>Puntino giallo</b><small>una nota lasciata da qualcuno: resta finché la gente la trova utile</small></span></span></div>
+    <h3>C’è sempre</h3>
+    <p class="sf-small">I <b>timbri</b> sono i posti: non scadono. Dentro ogni scheda trovi la storia, le fonti e il voto.</p>
+    <div class="lg-g lg-col">${Object.keys(FA).map(fam).join('')}
+      <span class="lg-i"><span class="lg-dot" aria-hidden="true"></span><span><b>Puntino bianco</b><small>un posto visto da lontano: avvicinati e diventa un timbro</small></span></span></div>
+    <h3>Occhio al bollino</h3>
+    <p class="sf-small lg-es">${ES()} Quello che porta questo bollino è inventato, serve solo a far vedere come funziona. Eventi e posti sono veri: le fonti sono in ogni scheda.</p></div>`);
+  $('x').onclick = close;
+}
+$('leg').onclick = ev => { ev.stopPropagation(); openLegend(); };
+
+/* ---------- colonna / lista ---------- */
+function row(e) {
+  return `<button class="row c-${e.c} ${e.id === selected ? 'is-sel' : ''}" data-id="${esc(e.id)}">
+    ${isPlace(e) ? stamp(e, 'in-row') : `<span class="sq ${e.user ? 'is-user' : ''} ${e.ph ? 'has-ph' : ''}">${e.user && e.k ? `<span class="pin-k c-${e.k}"></span>` : ''}${e.ph ? `<img src="${esc(e.ph)}" alt="">` : sym(e)}</span>`}
+    <span><h3>${esc(e.t)}${e.demo ? ES('is-card') : ''}</h3><div class="sf-meta">${isPlace(e) ? (pvotes[e.id] > 0 ? '<b class="liked-t">Per te vale la visita</b> · ' : '') + esc([e.wn || (e.st ? (e.pk === 'leggende' ? 'Con una leggenda' : 'Con una storia') : ''), e.tag].filter(Boolean).join(' · ')) : esc(isFinite(e.e) ? span(e) : 'Sempre') + (hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : '')}</div><div class="sf-meta addr"><i class="ti ti-map-pin" aria-hidden="true"></i>${esc(e.a || e.p)}</div></span>
+    <span class="r">${price(e)}${kid(e)}${isLive(e) ? `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>${left(e) <= 30 ? '-' + left(e) + "'" : 'Live'}</span>` : ''}${isFinite(e.e) && count(e) ? `<span class="n"><i class="ti ti-walk" aria-hidden="true"></i>${count(e)}${es(e)}</span>` : ''}</span></button>`;
+}
+const block = (title, rows) => rows.length ? `<div class="group">${title} · ${rows.length}</div>${rows.map(row).join('')}` : '';
+function drawPanel() {
+  const p = $('panel'), v = view === 'map' ? 'list' : view;
+  p.classList.toggle('is-on', view !== 'map');
+  $('app').classList.toggle('on-board', view !== 'map'); $('app').dataset.view = view;
+  if (v === 'list') {
+    const list = visible(), timed = list.filter(e => isFinite(e.e)), ev = timed.filter(e => !e.demo), fake = timed.filter(e => e.demo), d = new Date(); if (typeof when === 'number') d.setDate(d.getDate() + when);
+    const nx = ev.length ? null : nextDay();
+    const nxBtn = nx ? `<button class="sf-btn sf-btn--primary gonext" id="goNext" data-o="${nx.o}"><i class="ti ti-arrow-right" aria-hidden="true"></i>Vai a ${nx.n}</button>` : '';
+    const nEv = ev.length, nSt = ev.filter(star).length, kd = only === 'kids' ? ' per i più piccoli' : '';
+    const tags = Object.entries(ev.reduce((o, e) => { const h = hash(e); if (h) o[h] = (o[h] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const title = only === 'note' ? 'Note' : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
+    p.innerHTML = `<h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? '. Il primo è ' + nx.n + '.' : '.') : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p>${list.length ? nxBtn : ''}
+      ${tags.length > 1 || (tags.length && q.trim()[0] === '#') ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}
+      ${only === 'note' ? marksBlock() : ''}
+      ${block('In corso', ev.filter(isLive))}${block('Musica e cultura', ev.filter(e => !isLive(e) && star(e)))}${block('Altro in programma', ev.filter(e => !isLive(e) && !star(e)))}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk))
+        : block('Posti da vedere', list.filter(e => !isFinite(e.e) && (!e.pk || e.r === 1)).slice(0, 5)) + (PLACES.length && !only ? `<button class="sf-btn morepoi" id="morePoi"><i class="ti ti-map-search" aria-hidden="true"></i>Tutti i ${PLACES.length} posti e le leggende</button>` : '')}
+      ${only === 'poi' && !q.trim() && LORE.length ? `<div class="group is-lore">Si racconta in Friuli · ${LORE.length}</div><p class="sf-small lore-lead">Creature, fiabe, riti e storie che non stanno in un punto solo. Tocca un titolo per leggerla.</p>${loreBlock(LORE)}` : ''}
+      ${only !== 'note' && loreHit(q).length ? `<div class="group is-lore">Si racconta in Friuli · ${loreHit(q).length}</div>${loreHit(q).map(loreCard).join('')}` : ''}
+      ${list.length || only === 'note' || loreHit(q).length ? '' : nx && !q.trim() ? nxBtn : `<div class="empty sf-body">${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese.` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
+    if ($('goNext')) $('goNext').onclick = () => { when = +$('goNext').dataset.o; drawDays(); render(); $('panel').scrollTop = 0; };
+    if ($('tagsrow')) $('tagsrow').onclick = ev => { const b = ev.target.closest('button'); if (b) { byHash(b.dataset.h); render(); } };
+    if ($('morePoi')) $('morePoi').onclick = () => { setOnly('poi'); $('panel').scrollTop = 0; };
+    p.querySelectorAll('[data-mark]').forEach(b => { b.onclick = () => { if (!wide.matches) setView('map'); openMark(b.dataset.mark); }; });
+  } else if (v === 'saved') {
+    const list = all().filter(e => going.includes(e.id)).sort((a, b) => a.s - b.s);
+    p.innerHTML = `<h2 class="sf-title">Ci vado</h2><p class="sf-small lead">Gli eventi dove hai detto che vai.</p>
+      ${list.length ? list.map(row).join('') : `<div class="empty sf-body">Ancora niente. Apri un evento e premi «Ci vado».</div>`}`;
+  } else {
+    const pins = (cloud ? R.pins.filter(e => e.mine) : mine).filter(e => e.e > Date.now()), wrote = Object.values(myNotes).reduce((n, a) => n + a.length, 0);
+    p.innerHTML = `<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi.</p>
+      <form class="nick" id="nickF"><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nick" maxlength="20" placeholder="Es. marta.ud" value="${esc(nick)}"></label><button class="sf-btn sf-btn--primary">Salva</button></form>
+      <div class="stats"><div><b>${pins.length}</b><span>pin attaccati</span></div><div><b>${going.length}</b><span>ci vado</span></div><div><b>${wrote}</b><span>messaggi</span></div></div>
+      <div class="group">I tuoi pin · ${pins.length}</div>
+      ${pins.length ? pins.map(row).join('') : `<div class="empty sf-body" style="margin-top:12px">Non hai ancora attaccato niente. Premi «Attacca» sulla mappa.</div>`}
+      <p class="sf-small" style="color:var(--text-muted);margin-top:24px">In questo prototipo pin, messaggi e profilo restano solo su questo dispositivo.</p>`;
+    $('nickF').onsubmit = ev => { ev.preventDefault(); nick = $('nick').value.trim().replace(/^@/, '').slice(0, 24); store.set('nick', nick); toast(nick ? 'Mandi @' + nick + '!' : 'Soprannome tolto.'); if (cloud && nick) cloud.nick(nick).then(sync, fail); };
+  }
+}
+$('panel').onclick = ev => { const b = ev.target.closest('[data-poi]'); if (b) { if (!wide.matches) setView('map'); return open(b.dataset.poi); } const r = ev.target.closest('.row'); if (r) open(r.dataset.id); };
+
+function drawRail() {
+  const fin = visible().filter(e => isFinite(e.e)), list = fin.filter(e => !e.demo).concat(fin.filter(e => e.demo)).slice(0, 12);
+  $('dock').classList.toggle('no-rail', !list.length);
+  $('rail').innerHTML = list.map(e => `<button class="mini ${e.user ? 'is-user' : ''}" data-id="${esc(e.id)}"><span class="sf-card__tape" aria-hidden="true" ${e.user ? 'style="background:var(--cat-utenti)"' : ''}></span>
+    <span class="sf-card__row"><span class="sf-cat c-${e.c}">${csym(e.c)}${CATS[e.c].n}</span>${isLive(e) ? `<span class="sf-tag"><span class="sf-dot" aria-hidden="true"></span>${left(e) <= 30 ? '-' + left(e) + "'" : 'Live'}</span>` : ''}</span>
+    ${e.demo ? ES('is-card') : ''}${e.ph ? `<img class="mini-ph" src="${esc(e.ph)}" alt="">` : ''}<h3>${esc(e.t)}</h3><span class="sf-meta">${esc(dayName(e.s) + (e.f === 't' ? '' : ' ' + hm(e.s)))}${hash(e) ? ` · <b class="hash">${esc(hash(e))}</b>` : e.tag ? ' · ' + esc(e.tag) : ''}</span><span class="sf-meta addr">${esc(e.a || e.p)}</span>${price(e)}</button>`).join('');
+}
+$('rail').onclick = ev => { const b = ev.target.closest('.mini'); if (b) open(b.dataset.id); };
+
+function setView(v, redraw = true) {
+  view = v;
+  if (redraw) { selected = null; sheet(''); line(null); render(); } else drawTabs();
+}
+function drawTabs() {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('is-active', b.dataset.v === view || (wide.matches && view === 'map' && b.dataset.v === 'list')));
+}
+document.querySelector('.tabs').onclick = ev => { const b = ev.target.closest('button'); if (b) setView(b.dataset.v); };
+wide.addEventListener('change', () => { render(); map.resize(); });
+
+/* ---------- note sulla mappa: puntini piccoli, restano finché sono utili ---------- */
+const allMarks = () => cloud ? R.marks : MARKS.concat(myMarks);
+const myVote = m => cloud ? (m.my || 0) : (mvotes[m.id] || 0);
+const ups = m => (m.up || 0) + (!cloud && myVote(m) > 0 ? 1 : 0);
+const dns = m => (m.dn || 0) + (!cloud && myVote(m) < 0 ? 1 : 0);
+const mscore = m => ups(m) - dns(m);
+const mlevel = m => { const s = mscore(m); return s < 0 ? 0 : s < 3 ? 1 : s < 10 ? 2 : 3; };
+const GONE = -3;   // sotto questo punteggio la nota si stacca
+const ago = t => { const d = Math.floor((Date.now() - t) / (24 * H)); return d <= 0 ? 'oggi' : d === 1 ? 'ieri' : d < 30 ? d + ' giorni fa' : Math.floor(d / 30) === 1 ? 'un mese fa' : Math.floor(d / 30) + ' mesi fa'; };
+let markEls = [], pop = null, popId = null;
+function drawMarks() {
+  markEls.forEach(m => m.remove()); markEls = [];
+  if (!cats.has('note')) { closeMark(); return; }
+  const z = map.getZoom(), needle = q.trim().toLowerCase();
+  allMarks().filter(m => mscore(m) > GONE && (m.id === popId || ((z >= 8.6 || mlevel(m) >= 2) && (z >= 7.4 || mlevel(m) >= 3))) && (!needle || (m.t + ' ' + m.u).toLowerCase().includes(needle)))
+    .sort((a, b) => mscore(a) - mscore(b)).forEach(m => {
+      const el = document.createElement('button');
+      el.className = 'dot l' + mlevel(m) + (m.id === popId ? ' is-on' : '') + (m.demo ? ' is-demo' : ''); el.setAttribute('aria-label', (m.demo ? 'Nota di esempio: ' : 'Nota: ') + m.t);
+      el.onclick = ev => { ev.stopPropagation(); openMark(m.id); };
+      markEls.push(new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(m.ll).addTo(map));
+    });
+}
+function marksBlock() {
+  const list = allMarks().filter(m => mscore(m) > GONE).sort((a, b) => mscore(b) - mscore(a));
+  return `<div class="group">Note sulla mappa · ${list.length}</div>` + (list.length ? list.map(m => `<button class="mrow l${mlevel(m)}" data-mark="${esc(m.id)}"><span class="dot l${mlevel(m)}" aria-hidden="true"></span><span class="mrow-t">${esc(m.t)}${m.demo ? ' ' + ES('is-mini') : ''}</span><span class="mrow-n"><i class="ti ti-thumb-up" aria-hidden="true"></i>${ups(m)}</span></button>`).join('')
+    : '<div class="empty sf-body">Ancora nessuna nota. Premi «Attacca» sulla mappa e scegli Nota.</div>');
+}
+function closeMark() { popId = null; if (pop) { const p = pop; pop = null; p.remove(); } }
+function markHtml(m) {
+  const v = myVote(m), own = cloud ? m.mine : myMarks.some(x => x.id === m.id);
+  return `<div class="pn l${mlevel(m)}"><span class="pn-pin" aria-hidden="true"></span>${m.demo ? ES('is-card') : ''}<p class="pn-t">${esc(m.t)}</p>
+    <div class="pn-by">@${esc(own ? me() : m.u)} · ${ago(m.at)}${m.demo ? ' · nota inventata' : ''}</div>
+    <div class="pn-v">${own ? '' : `<button data-v="1" class="${v > 0 ? 'is-on' : ''}" aria-pressed="${v > 0}"><i class="ti ti-thumb-up" aria-hidden="true"></i>Utile <b>${ups(m)}</b></button>
+      <button data-v="-1" class="${v < 0 ? 'is-on' : ''}" aria-pressed="${v < 0}"><i class="ti ti-thumb-down" aria-hidden="true"></i>Inutile <b>${dns(m)}</b></button>`}
+      ${own ? `<span class="pn-s"><i class="ti ti-thumb-up" aria-hidden="true"></i>${ups(m)} · <i class="ti ti-thumb-down" aria-hidden="true"></i>${dns(m)}</span><button data-del="1"><i class="ti ti-trash" aria-hidden="true"></i>Stacca</button>` : ''}
+      <a href="${gmaps(m)}" target="_blank" rel="noopener" aria-label="Portami lì"><i class="ti ti-route" aria-hidden="true"></i></a></div></div>`;
+}
+function openMark(id) {
+  const m = allMarks().find(x => x.id === id); if (!m) return;
+  if (selected) { selected = null; sheet(''); line(null); render(); }
+  closeMark(); addMenu(false); popId = id;
+  const box = document.createElement('div');
+  const paint = () => { const cur = allMarks().find(x => x.id === id); if (!cur || mscore(cur) <= GONE) { closeMark(); drawMarks(); toast('Nota staccata: troppi “inutile”.'); return; } box.innerHTML = markHtml(cur); };
+  box.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const cur = allMarks().find(x => x.id === id); if (!cur) return;
+    if (b.dataset.del) { if (cloud) { R.marks = R.marks.filter(x => x.id !== id); cloud.delMark(id).then(sync, fail); } else { myMarks = myMarks.filter(x => x.id !== id); store.set('marks', myMarks); } closeMark(); drawMarks(); toast('Nota staccata.'); return; }
+    if (needNick()) return;
+    const want = +b.dataset.v, v = myVote(cur) === want ? 0 : want;
+    if (cloud) { const old = cur.my || 0; if (old > 0) cur.up--; if (old < 0) cur.dn--; if (v > 0) cur.up++; if (v < 0) cur.dn++; cur.my = v; cloud.voteMark(id, v).then(sync, fail); }
+    else { v ? mvotes[id] = v : delete mvotes[id]; store.set('mvotes', mvotes); }
+    paint(); drawMarks(); };
+  paint(); if (!popId) return;
+  pop = new maplibregl.Popup({ closeButton: false, maxWidth: '270px', offset: 12, className: 'note-pop', focusAfterOpen: false }).setLngLat(m.ll).setDOMContent(box).addTo(map);
+  const mineP = pop; pop.on('close', () => { if (pop === mineP) { pop = null; popId = null; drawMarks(); } });
+  drawMarks();
+  const head = wide.matches ? 0 : document.querySelector('header').getBoundingClientRect().bottom, pt = map.project(m.ll), r = map.getContainer().getBoundingClientRect();
+  if (pt.y < head + 190 || pt.y > r.height - 240 || pt.x < 140 || pt.x > r.width - 140) map.easeTo({ center: m.ll, offset: [0, wide.matches ? 60 : 70], duration: calm.matches ? 0 : 350 });
+}
+function markForm() {
+  sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
+  <form class="sf-form" id="mf" novalidate>
+    <h2 class="sf-title">Lascia una nota</h2>
+    <p class="sf-small mf-lead">Hai visto qualcosa di curioso? Un murale, uno scorcio, una dritta. Resta sulla mappa come un puntino finché la gente la trova utile.</p>
+    <label class="mf-postit"><span class="sf-sr">Cosa hai visto</span><textarea id="mt" maxlength="140" rows="3" placeholder="Scrivi qui cosa hai visto…"></textarea><small id="mc">0 / 140</small></label>
+    <span class="sf-err" id="mtErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scrivi almeno qualche parola.</span>
+    <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-note" aria-hidden="true"></i>Lascia la nota</button>
+  </form>`);
+  $('x').onclick = close;
+  $('mt').oninput = () => { $('mc').textContent = $('mt').value.length + ' / 140'; };
+  setTimeout(() => $('mt')?.focus(), 60);
+  $('mf').onsubmit = ev => { ev.preventDefault(); if (needNick()) return;
+    const t = $('mt').value.trim().replace(/\s+/g, ' '); if (t.length < 3) { $('mtErr').hidden = false; $('mt').focus(); return; }
+    const m = { id: 'k' + Date.now(), t, ll: [+draft.at.lng.toFixed(5), +draft.at.lat.toFixed(5)], u: me(), at: Date.now(), up: 0, dn: 0, mine: true, my: 0 };
+    if (cloud) { R.marks.push(m); cloud.nick(me()).then(() => cloud.addMark({ body: t, lat: m.ll[1], lon: m.ll[0] })).then(r => { m.id = r.id; return sync(); }, fail); }
+    else { myMarks.push(m); store.set('marks', myMarks); }
+    showCat('note');
+    close(); toast('Nota lasciata. Ora è un puntino sulla mappa.'); setTimeout(() => openMark(m.id), 80);
+  };
+}
+
+/* ---------- attacca un pin ---------- */
+const STARTS = [['Adesso', () => Date.now()], ['Tra 1 ora', () => Date.now() + H], ['Stasera 21:00', () => Math.max(day(0, 21), Date.now())], ['Domani 18:00', () => day(1, 18)]];
+const DURS = [['1 ora', H], ['3 ore', 3 * H], ['Fino a mezzanotte', -1], ['2 giorni', 48 * H]];
+const endOf = (s, d) => { if (d !== -1) return s + d; const m = new Date(s); m.setHours(23, 59, 0, 0); return Math.max(+m, s + H); };
+const placing = on => { $('app').classList.toggle('is-placing', on); $('place').classList.toggle('is-on', on); $('place').classList.toggle('is-note', on && mode === 'note'); $('dock').hidden = on;
+  $('placeT').textContent = mode === 'note' ? 'Sposta la mappa finché il puntino è dove hai visto la cosa.' : 'Sposta la mappa finché il pin è sul posto giusto.'; };
+const addMenu = on => { $('dock').classList.toggle('menu-open', on); $('addMenu').hidden = !on; $('add').setAttribute('aria-expanded', on); $('add').classList.toggle('is-open', on); };
+const startPlace = m => { mode = m; addMenu(false); closeMark(); selected = null; sheet(''); line(null); if (view !== 'map' && !wide.matches) setView('map'); render(); placing(true); };
+$('addMenu').onclick = ev => { const b = ev.target.closest('button'); if (b) startPlace(b.dataset.m); };
+$('add').onclick = ev => { ev.stopPropagation(); addMenu($('addMenu').hidden); };
+$('placeNo').onclick = () => placing(false);
+$('placeOk').onclick = () => {
+  const r = map.getContainer().getBoundingClientRect();
+  draft.at = map.unproject([r.width / 2, r.height / 2]);
+  $('place').classList.remove('is-on'); $('app').classList.remove('is-placing');
+  if (mode === 'note') return markForm();
+  const chips = Object.entries(CATS).filter(([k]) => k !== 'utenti');
+  sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
+  <form class="sf-form" id="f" novalidate>
+    <h2 class="sf-title">Attacca un pin</h2>
+    <label class="sf-field"><span>Cosa succede</span><input class="sf-input" id="nt" maxlength="40" placeholder="Es. calcetto, ci manca uno"><span class="sf-err" id="ntErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scrivi un titolo.</span></label>
+    <div class="sf-field"><span>Che cos’è</span><div class="sf-filters" id="nc">${chips.map(([k, c]) => `<button type="button" class="sf-chip c-${k} ${k === draft.cat ? 'is-on' : ''}" data-c="${k}">${csym(k)}${k === 'poi' ? 'Posto' : c.n}</button>`).join('')}</div></div>
+    <label class="sf-field"><span>Dove: posto e via</span><input class="sf-input" id="np" maxlength="60" placeholder="Es. Parco Moretti, via Mentana"><span class="sf-help">Il punto sulla mappa l’hai già scelto.</span></label>
+    <div class="sf-field"><span>Quando inizia</span><div class="durs" id="ns">${STARTS.map(([n], i) => `<button type="button" data-i="${i}" class="${i === draft.start ? 'is-on' : ''}">${n}</button>`).join('')}</div></div>
+    <div class="sf-field"><span>Quanto resta attaccato</span><div class="durs" id="nd">${DURS.map(([n, d]) => `<button type="button" data-d="${d}" class="${d === draft.dur ? 'is-on' : ''}">${n}</button>`).join('')}</div><span class="sf-help">Alla scadenza il pin si stacca da solo.</span></div>
+    <label class="sf-field"><span>Hashtag</span><input class="sf-input" id="nh" maxlength="20" placeholder="Es. acustico (facoltativo)" autocapitalize="none"></label>
+    <label class="sf-field"><span>Dettagli</span><textarea class="sf-input" id="nx" maxlength="200" placeholder="Facoltativo"></textarea></label>
+    ${cloud ? '' : `<div class="sf-field"><span>Foto</span><div class="phbox" id="phBox"></div><span class="sf-help">Facoltativa. Si vede sul pin, in elenco e nella scheda.</span></div>`}
+    <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-pin" aria-hidden="true"></i>Attacca sulla mappa</button>
+  </form>`);
+  const pick = (box, key, read) => { $(box).onclick = ev => { const b = ev.target.closest('button'); if (!b) return; draft[key] = read(b); [...$(box).children].forEach(x => x.classList.toggle('is-on', x === b)); }; };
+  pick('nc', 'cat', b => b.dataset.c); pick('ns', 'start', b => +b.dataset.i); pick('nd', 'dur', b => +b.dataset.d);
+  /* foto: scattata o scelta, ridotta a 900 px sul dispositivo prima di salvarla */
+  draft.ph = null;
+  const phDraw = () => { const box = $('phBox'); if (!box) return;
+    box.innerHTML = draft.ph ? `<figure class="shot is-draft"><span class="sf-card__tape" aria-hidden="true"></span><img src="${draft.ph}" alt="La foto che hai scelto"><button type="button" class="sf-btn sf-btn--ghost" id="phX"><i class="ti ti-x" aria-hidden="true"></i>Togli la foto</button></figure>`
+      : `<label class="sf-btn ph-b"><i class="ti ti-camera" aria-hidden="true"></i>Scatta<input type="file" accept="image/*" capture="environment" data-ph></label><label class="sf-btn ph-b"><i class="ti ti-photo" aria-hidden="true"></i>Scegli dalla galleria<input type="file" accept="image/*" data-ph></label>`;
+    if ($('phX')) $('phX').onclick = () => { draft.ph = null; phDraw(); };
+    box.querySelectorAll('[data-ph]').forEach(inp => { inp.onchange = () => { const f = inp.files?.[0]; if (!f) return;
+      if (!/^image\//.test(f.type)) return toast('Scegli una foto.');
+      const u = URL.createObjectURL(f), im = new Image();
+      im.onload = () => { const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(u); try { draft.ph = cv.toDataURL('image/jpeg', 0.72); } catch { draft.ph = null; toast('Non riesco a leggere questa foto.'); } phDraw(); };
+      im.onerror = () => { URL.revokeObjectURL(u); toast('Non riesco a leggere questa foto.'); };
+      im.src = u; }; }); };
+  phDraw();
+  $('x').onclick = close;
+  $('f').onsubmit = ev => { ev.preventDefault(); if (needNick()) return;
+    const t = $('nt').value.trim(); if (!t) { $('nt').classList.add('is-error'); $('ntErr').hidden = false; $('nt').focus(); return; }
+    const s = STARTS[draft.start][1]();
+    const e = { id: 'm' + Date.now(), c: 'utenti', k: draft.cat, user: 'tu', mine: true, t, s, e: endOf(s, draft.dur), p: $('np').value.trim() || 'Punto sulla mappa',
+      tag: draft.cat === 'poi' ? 'Posto' : CATS[draft.cat].n, ll: [+draft.at.lng.toFixed(5), +draft.at.lat.toFixed(5)], d: $('nx').value.trim() || 'Segnalato da @' + me() + '.', g: 0, h: slug($('nh').value) ? '#' + slug($('nh').value) : '', ...(draft.ph ? { ph: draft.ph } : {}) };
+    if (cloud) { R.pins.push(e);
+      cloud.nick(me()).then(() => cloud.addPin({ tag: e.h || null, kind: draft.cat, title: t, descr: $('nx')?.value.trim() || e.d, place: e.p, lat: e.ll[1], lon: e.ll[0], starts_at: new Date(e.s).toISOString(), ends_at: new Date(isFinite(e.e) ? e.e : e.s + 7 * 24 * H).toISOString() }))
+        .then(r => { e.id = r.id; if (selected && String(selected).startsWith('m')) selected = r.id; return sync(); }, fail);
+    } else { mine.push(e); store.set('pins', mine);
+      /* se la memoria del dispositivo è piena la foto non entra: il pin resta, senza foto */
+      if (e.ph && !store.get('pins', []).some(x => x.id === e.id)) { delete e.ph; store.set('pins', mine); toast('Memoria piena: pin attaccato senza foto.'); } }
+    showCat('utenti');
+    if (!(e.s < range()[1] && e.e > range()[0])) { when = Math.min(6, Math.max(0, dayOff(e.s))); drawDays(); }
+    open(e.id); toast('Attaccato! Si stacca ' + dayName(e.e).toLowerCase() + ' alle ' + hm(e.e) + '.');
+  };
+};
+
+/* ---------- disegno ---------- */
+function render() {
+  const v = visible();
+  drawPins(v); drawMarks(); drawPanel(); drawRail(); drawTabs();
+  /* i pin inventati non contano tra gli eventi né tra i live */
+  const n = v.filter(e => isFinite(e.e) && !e.demo).length, live = v.filter(e => isLive(e) && !e.demo).length;
+  $('count').innerHTML = only === 'poi' ? `${v.filter(isPlace).length} posti e leggende` : only === 'note' ? (k => k === 1 ? '1 nota' : k + ' note')(allMarks().filter(m => mscore(m) > GONE).length) : `${n ? n + (n === 1 ? ' evento' : ' eventi') : 'nessun evento'}${live ? ` · <span class="sf-dot" aria-hidden="true"></span> ${live} live` : ''}`;
+}
+/* ---------- intro ---------- */
+{
+  const el = $('intro'), seen = store.get('intro', false);
+  const out = () => { if (el.hidden) return; store.set('intro', true); el.classList.add('is-out'); setTimeout(() => { el.hidden = true; }, calm.matches ? 0 : 320); };
+  if (boot.view || boot.q) el.hidden = true;           // ricaricata a caldo: niente intro
+  else if (seen) { el.classList.add('is-short'); setTimeout(out, calm.matches ? 600 : 1500); }
+  $('introGo').onclick = out;
+  el.onclick = ev => { if (seen || ev.target === el) out(); };
+  addEventListener('keydown', ev => { if (ev.key === 'Escape') out(); });
+}
+addEventListener('keydown', ev => { if (ev.key !== 'Escape' || !$('intro').hidden) return; if ($('place').classList.contains('is-on')) placing(false); else if ($('sheetWrap').firstElementChild) close(); else closeMark(); });
+drawDays(); render();
+$('add').classList.add('is-hello'); setTimeout(() => $('add').classList.remove('is-hello'), 2600);
+map.once('load', () => { drawPins(visible()); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
+setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);
+  if (selected && !byId(selected)) close(); else if (!document.activeElement?.matches?.('input,textarea')) render(); }, 30e3);
+if (cloud) { sync(); setInterval(sync, 20e3); addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); if (nick.trim()) cloud.nick(nick.trim()).catch(() => {}); }
+addEventListener('claude:export', e => e.detail.setRows('#panel', visible().map(x => ({ Evento: x.t, Categoria: CATS[x.c].n, Quando: span(x), Dove: x.p, Descrizione: x.d }))));
+}

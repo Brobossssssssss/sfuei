@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#B9C8E0">
+<link rel="icon" href="icon/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icon/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="icon/apple-touch-icon.png">
+<title>sfuei · la nostra mappa</title>
+<meta name="description" content="Concerti, teatro, mostre, feste e posti del Friuli Venezia Giulia su una mappa, attaccati dove succedono. Attacca anche il tuo.">
+<link rel="canonical" href="https://brobossssssssss.github.io/sfuei/">
+<link rel="manifest" href="site.webmanifest">
+<meta name="apple-mobile-web-app-title" content="sfuei">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sfuei">
+<meta property="og:title" content="sfuei · la nostra mappa">
+<meta property="og:description" content="Concerti, teatro, mostre, feste e posti del Friuli Venezia Giulia su una mappa, attaccati dove succedono. Attacca anche il tuo.">
+<meta property="og:url" content="https://brobossssssssss.github.io/sfuei/">
+<meta property="og:image" content="https://brobossssssssss.github.io/sfuei/icon/icon-512.png">
+<meta property="og:locale" content="it_IT">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Schibsted+Grotesk:wght@400..900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="sf">
+  <aside id="side">
+    <header>
+      <div class="top">
+        <span class="brand" role="img" aria-label="sfuei"><svg class="lg lg-tile" viewBox="0 0 256 256" aria-hidden="true"><rect class="lg-bg" width="256" height="256" rx="56" fill="#D4FF00"/><path class="lg-sheet" fill="#0A0A0A" d="M73.28 95.2 L182.72 95.2 L182.72 168.64 L146.72 168.64 L146.72 204.64 L73.28 204.64 Z M152.48 174.4 L182.72 174.4 L152.48 204.64 Z"/><path class="lg-pin" fill="#FF2E88" d="M108.56 66.4 A19.44 19.44 0 1 0 147.44 66.4 A19.44 19.44 0 1 0 108.56 66.4 Z"/></svg><svg class="lg lg-word" viewBox="0 0 356 136" aria-hidden="true"><path fill="currentColor" d="M0 38 L58 38 L70 50 L70 60 L0 60 Z M0 38 L26 38 L26 98 L0 98 Z M0 76 L70 76 L70 98 L0 98 Z M44 76 L70 76 L70 136 L44 136 Z M0 114 L70 114 L70 136 L0 136 Z M83 0 L131 0 L143 12 L143 22 L83 22 Z M83 0 L109 0 L109 136 L83 136 Z M83 38 L137 38 L137 60 L83 60 Z M156 38 L182 38 L182 136 L156 136 Z M204 38 L218 38 L230 50 L230 136 L204 136 Z M156 114 L230 114 L230 136 L156 136 Z M243 38 L305 38 L317 50 L317 60 L243 60 Z M243 38 L269 38 L269 136 L243 136 Z M291 38 L317 38 L317 98 L291 98 Z M243 76 L317 76 L317 98 L243 98 Z M243 114 L313 114 L313 136 L243 136 Z M330 38 L356 38 L356 136 L330 136 Z"/><path class="lg-dot" fill="currentColor" d="M328 15 A15 15 0 1 0 358 15 A15 15 0 1 0 328 15 Z"/></svg></span>
+        <label class="sf-iconfield search"><i class="ti ti-search" aria-hidden="true"></i><input class="sf-input" id="q" type="search" placeholder="Cerca evento o paese" aria-label="Cerca evento o paese" autocomplete="off"></label>
+      </div>
+      <div class="days" id="days" role="group" aria-label="Quando"></div>
+      <div class="sf-filters" id="cats" role="group" aria-label="Categorie"></div>
+    </header>
+    <nav class="tabs" aria-label="Sezioni">
+      <button data-v="map"><i class="ti ti-map-2" aria-hidden="true"></i>Mappa</button>
+      <button data-v="list"><i class="ti ti-list" aria-hidden="true"></i>Eventi</button>
+      <button data-v="saved"><i class="ti ti-walk" aria-hidden="true"></i>Ci vado</button>
+      <button data-v="me"><i class="ti ti-user-circle" aria-hidden="true"></i>Profilo</button>
+    </nav>
+    <section class="panel" id="panel"></section>
+  </aside>
+  <main>
+    <div id="map" aria-label="Mappa degli eventi"></div>
+    <div class="count sf-tag" id="count"></div>
+    <button class="legbtn" id="leg" type="button" aria-label="Come si legge la mappa"><i class="ti ti-help" aria-hidden="true"></i><span>Legenda</span></button>
+    <div class="dock" id="dock">
+      <div class="addmenu" id="addMenu" hidden>
+        <button data-m="pin"><i class="ti ti-pin" aria-hidden="true"></i><span><b>Evento o ritrovo</b><small>Un pin a tempo: si stacca quando finisce</small></span></button>
+        <button data-m="note"><i class="ti ti-note" aria-hidden="true"></i><span><b>Nota</b><small>Un puntino con due righe su qualcosa che hai visto</small></span></button>
+      </div>
+      <button class="attacca" id="add" aria-expanded="false" aria-controls="addMenu" aria-label="Attacca qualcosa sulla mappa"><span class="attacca__pin" aria-hidden="true"><i class="ti ti-plus"></i></span><span class="attacca__sheet"><span class="attacca__t">Attacca</span></span></button>
+      <span class="scrib" aria-hidden="true">da non perdere<svg viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c14-4 27 3 30 19M33 24l-7-5M33 24l5-8"/></svg></span>
+      <div class="rail" id="rail" aria-label="In evidenza"></div>
+    </div>
+    <div class="place" id="place">
+      <div class="cross"><div class="sf-pin c-utenti is-user"><i class="ti ti-speakerphone" aria-hidden="true"></i></div></div>
+      <div class="cross-dot" aria-hidden="true"></div>
+      <div class="place-bar"><p class="sf-small" id="placeT">Sposta la mappa finché il pin è sul posto giusto.</p>
+        <button class="sf-btn sf-btn--ghost" id="placeNo">Annulla</button>
+        <button class="sf-btn sf-btn--primary" id="placeOk">Qui</button></div>
+    </div>
+    <div class="sheet-wrap" id="sheetWrap"></div>
+    <div class="toast sf-small" id="toast" role="status"></div>
+  </main>
+</div>
+<div class="intro sf" id="intro" role="dialog" aria-label="Benvenuto in sfuei">
+  <div class="intro-in">
+    <div class="intro-logo"><span class="brand-big" role="img" aria-label="sfuei"><svg class="lg lg-tile" viewBox="0 0 256 256" aria-hidden="true"><rect class="lg-bg" width="256" height="256" rx="56" fill="#D4FF00"/><path class="lg-sheet" fill="#0A0A0A" d="M73.28 95.2 L182.72 95.2 L182.72 168.64 L146.72 168.64 L146.72 204.64 L73.28 204.64 Z M152.48 174.4 L182.72 174.4 L152.48 204.64 Z"/><path class="lg-pin" fill="#FF2E88" d="M108.56 66.4 A19.44 19.44 0 1 0 147.44 66.4 A19.44 19.44 0 1 0 108.56 66.4 Z"/></svg><svg class="lg lg-word" viewBox="0 0 356 136" aria-hidden="true"><path fill="currentColor" d="M0 38 L58 38 L70 50 L70 60 L0 60 Z M0 38 L26 38 L26 98 L0 98 Z M0 76 L70 76 L70 98 L0 98 Z M44 76 L70 76 L70 136 L44 136 Z M0 114 L70 114 L70 136 L0 136 Z M83 0 L131 0 L143 12 L143 22 L83 22 Z M83 0 L109 0 L109 136 L83 136 Z M83 38 L137 38 L137 60 L83 60 Z M156 38 L182 38 L182 136 L156 136 Z M204 38 L218 38 L230 50 L230 136 L204 136 Z M156 114 L230 114 L230 136 L156 136 Z M243 38 L305 38 L317 50 L317 60 L243 60 Z M243 38 L269 38 L269 136 L243 136 Z M291 38 L317 38 L317 98 L291 98 Z M243 76 L317 76 L317 98 L243 98 Z M243 114 L313 114 L313 136 L243 136 Z M330 38 L356 38 L356 136 L330 136 Z"/><path class="lg-dot" fill="currentColor" d="M328 15 A15 15 0 1 0 358 15 A15 15 0 1 0 328 15 Z"/></svg></span></div>
+    <p class="intro-hi" aria-hidden="true">Mandi!</p>
+    <p class="intro-tag">La nostra mappa.</p>
+    <div class="intro-steps" id="introSteps">
+      <div class="leaf"><span class="tape" aria-hidden="true"></span><i class="ti ti-map-2" aria-hidden="true"></i><b>Guarda il muro</b><p>Concerti, teatro, mostre e feste di questi giorni, attaccati dove succedono.</p></div>
+      <div class="leaf"><span class="tape" aria-hidden="true"></span><i class="ti ti-route" aria-hidden="true"></i><b>Vai</b><p>Ogni volantino ha la via e il pulsante per farti portare lì.</p></div>
+      <div class="leaf"><span class="tape" aria-hidden="true"></span><i class="ti ti-pin" aria-hidden="true"></i><b>Attacca il tuo</b><p>Succede qualcosa? Mettilo sulla mappa. Quando finisce, si stacca da solo.</p></div>
+    </div>
+    <button class="sf-btn sf-btn--primary" id="introGo">Entra nella mappa</button>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+<script src="lib/maplibre-gl.js"></script>
+<script src="live.js"></script>
+<script src="data.js"></script>
+<script src="poi.js"></script>
+<script src="art.js"></script>
+<script src="edge.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

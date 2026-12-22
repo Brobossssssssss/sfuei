@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Porta nel repo l'ultima versione dell'app fatta nella cartella del prototipo.
+
+Uso:  python3 strumenti/porta.py [cartella del prototipo]
+
+Copia così come sono i file dell'app (li scrive il thread della grafica, data.js quello degli eventi)
+e genera index.html dal loro, aggiungendo ciò che serve solo al sito vero: titolo, anteprima per
+i link, icona per il telefono e i tre script config.js, cloud.js, live.js.
+Non tocca: config.js, cloud.js, live.js, site.webmanifest, map/, supabase/, aggiorna/, eventi.json.
+"""
+import re, shutil, sys
+from pathlib import Path
+
+SRC = Path(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/prototipo/')
+DST = Path(__file__).resolve().parent.parent
+SITE = 'https://brobossssssssss.github.io/sfuei/'
+FILES = ['app.js', 'style.css', 'data.js', 'poi.js', 'art.js', 'edge.js', 'licenze.txt']
+DIRS = ['font', 'lib', 'img', 'icon']          # icon/: i file del sito in più (icon-192…) restano
+TITLE = 'sfuei · la nostra mappa'
+DESCR = 'Concerti, teatro, mostre, feste e posti del Friuli Venezia Giulia su una mappa, attaccati dove succedono. Attacca anche il tuo.'
+
+for f in FILES:
+    shutil.copy2(SRC / f, DST / f)
+for d in DIRS:
+    shutil.copytree(SRC / d, DST / d, dirs_exist_ok=True)
+
+html = (SRC / 'index.html').read_text(encoding='utf-8')
+
+def once(pattern, repl, text, flags=0):
+    out, n = re.subn(pattern, lambda m: repl, text, count=1, flags=flags)
+    if n != 1:
+        sys.exit(f'porta.py: in index.html non trovo più «{pattern}». Il file del prototipo è cambiato: aggiorna questo script.')
+    return out
+
+html = once(r'<title>.*?</title>', f'<title>{TITLE}</title>', html)
+html = once(r'<meta name="claude:search"[^>]*>\n?', f'''<meta name="description" content="{DESCR}">
+<link rel="canonical" href="{SITE}">
+<link rel="manifest" href="site.webmanifest">
+<meta name="apple-mobile-web-app-title" content="sfuei">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sfuei">
+<meta property="og:title" content="{TITLE}">
+<meta property="og:description" content="{DESCR}">
+<meta property="og:url" content="{SITE}">
+<meta property="og:image" content="{SITE}icon/icon-512.png">
+<meta property="og:locale" content="it_IT">
+<meta name="twitter:card" content="summary">
+''', html)
+html = once(r'<script src="lib/maplibre-gl\.js"></script>',
+            '<script src="config.js"></script>\n<script src="cloud.js"></script>\n<script src="lib/maplibre-gl.js"></script>\n<script src="live.js"></script>', html)
+(DST / 'index.html').write_text(html, encoding='utf-8')
+
+app = (DST / 'app.js').read_text(encoding='utf-8')
+for need in ("addProtocol('sf'", 'window.SFCloud', 'sf://tiles/{z}/{x}/{y}.pbf', 'sf://fonts/{fontstack}-{range}.pbf'):
+    if need not in app:
+        sys.exit(f'porta.py: app.js non contiene più «{need}»: live.js o cloud.js non si aggancerebbero.')
+print('Portati', len(FILES), 'file e', len(DIRS), 'cartelle da', SRC)
