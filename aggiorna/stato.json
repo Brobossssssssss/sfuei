@@ -1,5 +1,5 @@
 {
- "quando": "2026-12-22T17:04:32.095Z",
+ "quando": "2026-12-22T20:37:39.723Z",
  "fonti": {
   "pasolini": {
    "letti": 20,
@@ -7,24 +7,39 @@
    "gia_a_mano": 7
   },
   "monfalcone": {
-   "letti": 9,
-   "entrati": 6,
-   "gia_a_mano": 4
+   "letti": 0,
+   "entrati": 0,
+   "gia_a_mano": 0,
+   "errore": "risposta 403",
+   "tenuti_da_ieri": 6
   },
   "triestecultura": {
-   "letti": 14,
-   "entrati": 3,
-   "gia_a_mano": 10
+   "letti": 0,
+   "entrati": 0,
+   "gia_a_mano": 0,
+   "errore": "risposta 403",
+   "tenuti_da_ieri": 3
   },
   "ortoteatro": {
    "letti": 70,
    "entrati": 8,
    "gia_a_mano": 24
+  },
+  "ert": {
+   "letti": 0,
+   "entrati": 0,
+   "gia_a_mano": 0,
+   "errore": "risposta 403",
+   "tenuti_da_ieri": 0
   }
  },
- "fallimenti": {},
+ "fallimenti": {
+  "monfalcone": 1,
+  "triestecultura": 1,
+  "ert": 1
+ },
  "totale": 25,
- "da_controllare": 17,
+ "da_controllare": 16,
  "categorie_non_previste": [
   "ortoteatro: Piancavallo"
  ]
