@@ -223,7 +223,9 @@ const me = () => nick.trim() || 'tu';
 
 /* ---------- bacheca condivisa ---------- */
 const fail = err => { console.warn(err); toast(err?.status === 422 || /anonymous/i.test(err?.message || '') ? 'Accesso non ancora attivo: riprova tra poco.' : 'Non riesco a salvare: controlla la connessione.'); return sync(); };
-/* soprannome chiesto sul posto: il modulo o il tasto da cui si è partiti resta com'è e riparte da solo appena salvato */
+/* v38 · soprannome chiesto sul posto (rimedio nato sul sito il 23/12, commit c383dbd del repo): prima chi non aveva un soprannome
+   veniva portato nel Profilo e il modulo già scritto andava perso. Ora il modulo o il tasto da cui si è partiti resta com'è
+   e riparte da solo appena il soprannome è salvato. */
 const needNick = () => { if (!cloud || nick.trim()) return false; if ($('nickAsk')) return true;
   const ev = window.event, form = ev?.type === 'submit' ? ev.target : null, btn = form ? null : ev?.target?.closest?.('button'), fid = form?.id, bid = btn?.id;
   const w = document.createElement('div'); w.id = 'nickAsk'; w.className = 'nick-ask'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'nickAskT');
@@ -236,7 +238,8 @@ const needNick = () => { if (!cloud || nick.trim()) return false; if ($('nickAsk
     if (!v) { $('nickQErr').hidden = false; $('nickQ').focus(); return; }
     nick = v; store.set('nick', nick); shut();
     cloud.nick(nick).then(() => { toast('Mandi @' + nick + '!'); const f = form?.isConnected ? form : fid && $(fid), b = btn?.isConnected ? btn : bid && $(bid);
-      if (f) f.requestSubmit(); else if (b) b.click(); else sync(); }, fail); };
+      /* requestSubmit manca nei Safari più vecchi: lì si preme il tasto d'invio del modulo */
+      if (f) { if (f.requestSubmit) f.requestSubmit(); else (f.querySelector('[type="submit"]') || f.querySelector('button'))?.click(); } else if (b) b.click(); else sync(); }, fail); };
   setTimeout(() => $('nickQ')?.focus(), 50); return true; };
 async function sync() {
   if (!cloud) return;
@@ -567,6 +570,7 @@ const rc = el => { if (!el) return null; const r = el.getBoundingClientRect(); r
 const ovl = (a, b, pad = 0) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l) - pad) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t) - pad);
 const GIRI = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 let dotIds = [], dotsK = '', ingombriK = '', ordinaT = 0;
+const spinte = {};   /* di quanto è scostato ogni pin che sta fuori dai mucchi, per non farlo saltare a ogni ridisegno */
 function ordina() {
   const M = map.getContainer().getBoundingClientRect(); if (M.width < 50) return;
   const z = map.getZoom(), fermi = [], molli = [];
@@ -575,6 +579,17 @@ function ordina() {
   const eventi = markers.filter(m => m._g && (!m._g.place || m._g.solo)), timbri = markers.filter(m => m._g && m._g.place && !m._g.solo);
   /* il foglietto di un evento è più grande della sua scatola: ha il bordo, l'ombra netta e la testa della puntina che sporge sopra */
   const largo = (x, r) => { if (!x.matches('.sf-pin, .sf-cluster, .poi-art, .favp')) return r; const su = x.matches('.sf-pin') ? parseFloat(getComputedStyle(x).fontSize) * .66 + 1 : 6; return { l: r.l - 6, t: r.t - su, r: r.r + 7, b: r.b + 6 }; };
+  /* 0 · il proprio pin e i preferiti restano fuori dai mucchi, così non spariscono dentro un numero. Se però finiscono sopra un mucchio
+     o un altro pin si scostano di lato quel tanto che basta, come una puntina messa accanto: da lontano sono pochi chilometri,
+     da vicino non serve più e tornano al loro posto */
+  { const PEZZI = '.sf-pin, .sf-cluster, .poi-art, .favp, .sf-pin__state, .sf-pin__title, .pin-n, .esempio', pezzi = m => [...m.getElement().querySelectorAll(PEZZI)].map(x => { const r = rc(x); return r && largo(x, r); }).filter(Boolean);
+    eventi.filter(m => m._g.solo && m._g.items[0].id !== selected).forEach(m => { const id = m._g.items[0].id; m.setOffset([0, -8]); const miei = pezzi(m); if (!miei.length) return;
+      const altri = eventi.filter(o => o !== m).flatMap(pezzi), prima = spinte[id] || [0, 0];
+      const urto = (dx, dy) => miei.reduce((n, r) => n + altri.reduce((k, o) => k + ovl({ l: r.l + dx, t: r.t + dy, r: r.r + dx, b: r.b + dy }, o), 0), 0);
+      if (!urto(0, 0)) { delete spinte[id]; return; }
+      let best = [0, 0, urto(0, 0) * 10];
+      GIRI.forEach(([ux, uy]) => { for (let k = 1; k <= 7; k++) { const dx = ux * k * 8, dy = uy * k * 8, c = urto(dx, dy) * 10 + Math.hypot(dx, dy) - (dx === prima[0] && dy === prima[1] ? 5 : 0); if (c < best[2]) best = [dx, dy, c]; } });
+      spinte[id] = [best[0], best[1]]; m.setOffset([best[0], best[1] - 8]); }); }
   eventi.forEach(m => m.getElement().querySelectorAll('.sf-pin, .sf-cluster, .poi-art, .favp, .sf-pin__state, .sf-pin__title, .pin-n, .esempio').forEach(x => { const r = rc(x); if (r) fermi.push({ ...largo(x, r), o: m }); }));
   { const d = rc(meEl), t = meEl.querySelector('span'); if (d) fermi.push(d);   /* la scritta «tu · …» sparisce se un evento le sta sopra */
     if (t) { t.style.visibility = ''; const r = rc(t); if (r) { if (fermi.some(o => o.o && ovl(r, o, 1) > 0)) t.style.visibility = 'hidden'; else fermi.push(r); } } }
