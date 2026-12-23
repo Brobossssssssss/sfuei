@@ -1771,3 +1771,11 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 .nick-ask .sf-input:focus-visible,.nick-ask .sf-btn:focus-visible{outline:3px solid var(--ink,#0A0A0A);outline-offset:2px}
 .nick-ask .sf-btn--ghost{color:var(--ink,#0A0A0A);background:none;border-color:transparent;box-shadow:none}
 .nick-ask .sf-err{color:var(--red-ink,#B3261E)}
+
+/* ============ v39 · i giorni pieni: «aperti più giorni» in fondo all'elenco, elenco di un mucchio ============ */
+.lunghi-lead{margin:-8px 0 10px;color:var(--grey-ink,#5a5648);max-width:46ch}
+:root:root .group.is-lunghi{background-image:linear-gradient(transparent 58%,rgba(21,21,21,.16) 58%,rgba(21,21,21,.16) 94%,transparent 94%)}
+.mucchio{padding:2px 0 4px}
+.mucchio .sf-title{margin:0 44px 4px 0}
+.mucchio .lead{margin:0 0 10px;color:var(--grey-ink,#5a5648)}
+:root:root .mucchio .row{background-color:#fff}

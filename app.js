@@ -65,6 +65,7 @@ const dayName = t => { const o = dayOff(t), d = new Date(t); return o === 0 ? 'O
 const dayFar = t => { const d = new Date(t); return dayOff(t) > 6 ? d.getDate() + ' ' + MESI[d.getMonth()] : dayName(t).toLowerCase(); };
 const span = e => e.c === 'poi' && !isFinite(e.e) ? 'Sempre' : e.f === 't' ? (dayOff(e.e) !== dayOff(e.s) ? (dayOff(e.s) <= 0 ? 'Fino a ' + dayFar(e.e) : dayName(e.s) + ' → ' + dayFar(e.e)) + ' · orari sul sito' : dayName(e.s) + ' · orario da verificare') : e.f === 'o' ? dayName(e.s) + ' dalle ' + hm(e.s) : dayName(e.s) + ' ' + hm(e.s) + ' → ' + (dayOff(e.e) !== dayOff(e.s) && e.e - e.s > 12 * H ? dayName(e.e) + ' ' : '') + hm(e.e);
 const isLive = e => isFinite(e.e) && e.f !== 't' && e.s <= Date.now() && e.e > Date.now();
+const lungo = e => isFinite(e.e) && e.f === 't' && dayOff(e.e) !== dayOff(e.s);   /* dura più giorni e la fonte non dà un orario: presepi, mostre, mercatini */
 const left = e => Math.round((e.e - Date.now()) / M);
 const range = () => when === 'later' ? [day(7, 6), Infinity] : when === 'now' ? [Date.now(), Date.now() + 1] : when === 0 ? [Date.now(), day(1, 6)] : [day(when, 6), day(when + 1, 6)];
 /* da dove parto: serve solo per le distanze e resta su questo dispositivo */
@@ -89,9 +90,12 @@ const CSYM = { musica: 'nota', cultura: 'teatro', feste: 'bandierine', cibo: 'po
 const GSYM = { 'classica': 'pianoforte', 'pop sinfonico': 'pianoforte', 'concerto': 'chitarra', 'rock': 'chitarra', 'canzone d’autore': 'microfono', 'dj set': 'cuffie', 'elettronica': 'cuffie', 'funk': 'tamburo', 'jazz': 'tamburo', 'gospel': 'microfono',
   'mostra': 'tavolozza', 'arte digitale': 'tavolozza', 'teatro': 'teatro', 'teatro ragazzi': 'teatro', 'musical': 'teatro', 'stand-up': 'microfono', 'letteratura': 'libro', 'circo': 'tendone', 'visita': 'segnavia', 'cinema': 'cinema', 'film': 'cinema', 'danza': 'danza', 'balletto': 'danza', 'conferenza': 'leggio', 'incontro': 'leggio', 'lezione': 'leggio',
   'per bambini': 'palloncino', 'scienza': 'atomo', 'folk': 'chitarra',
-  'falò dell’epifania': 'fuoco', 'epifania': 'stella', 'fiaccolata': 'fiammella', 'presepe': 'presepe', 'mercatino': 'mercatino', 'capodanno': 'coriandoli', 'visita guidata': 'segnavia' };
-const TSYM = [[/planetari/i, 'pianeta'], [/presep/i, 'presepe'], [/krampus|toifl|perchten/i, 'diavolo'], [/albero/i, 'alberello'], [/mercatin|creattiv/i, 'mercatino'], [/lantern|advent|candel/i, 'candela'], [/pattin/i, 'pattino'], [/marcia|corsa|bavisela|camminata/i, 'passi'],
-  [/aperitiv|vino|calic|brindisi/i, 'calice'], [/birr/i, 'birra'], [/trenino|treno/i, 'treno'], [/calcett|calcio|partita/i, 'pallone'], [/torneo|gara|trofeo/i, 'trofeo'], [/chitarr/i, 'chitarra'], [/concerto|live/i, 'nota']];
+  'falò dell’epifania': 'fuoco', 'epifania': 'stella', 'fiaccolata': 'fiammella', 'presepe': 'presepe', 'mercatino': 'mercatino', 'capodanno': 'coriandoli', 'visita guidata': 'segnavia',
+  'laboratorio': 'forbici', 'tombola': 'biglietto', 'vela': 'vela' };
+/* generi larghi: il titolo dice di più («Partenza dei Re Magi», «… djset»), quindi il loro disegno vale solo se il titolo non ne suggerisce uno */
+const GLATE = { 'natale': 'alberello', 'storia': 'pergamena', 'rievocazione': 'pergamena' };
+const TSYM = [[/planetari/i, 'pianeta'], [/presep/i, 'presepe'], [/re magi/i, 'stella'], [/tombol/i, 'biglietto'], [/dj ?set/i, 'cuffie'], [/krampus|toifl|perchten/i, 'diavolo'], [/albero/i, 'alberello'], [/mercatin|creattiv/i, 'mercatino'], [/lantern|advent|candel/i, 'candela'], [/pattin|on ice/i, 'pattino'], [/marcia|corsa|bavisela|camminata|escursion|trekking|c[ji]aspol/i, 'passi'],
+  [/aperitiv|vino|calic|brindisi/i, 'calice'], [/birr|beers?\b/i, 'birra'], [/trenino|treno/i, 'treno'], [/calcett|calcio|partita/i, 'pallone'], [/torneo|gara|trofeo/i, 'trofeo'], [/chitarr/i, 'chitarra'], [/concerto|live/i, 'nota']];
 /* famiglie dei posti: forma del timbro e colore del disegno */
 const FAM = {
   storia: { n: 'Da vedere', x: 'città, castelli, chiese, musei, borghi', sh: 'tondo', col: '#C2410C' },
@@ -107,7 +111,7 @@ const DD = window.SF_DOODLE || null;
 const ill = (k, cls = '') => { const v = DD && DD['ill:' + k]; return v ? `<svg class="ill ${cls}" viewBox="0 0 ${v[0]} ${v[1]}" aria-hidden="true"><path d="${v[2]}" fill="currentColor" fill-rule="evenodd"/></svg>` : ''; };
 const artOf = e => ART[e.art] || ART.panorama;
 const heart = (on, cls = '') => `<span class="hrt ${on ? 'is-on' : ''} ${cls}" aria-hidden="true">${ART.cuorepieno || ''}${ART.cuore || ''}</span>`;
-const symKey = e => isSagra(e) ? 'spiedo' : (!e.user && GSYM[(e.tag || '').toLowerCase().replace(/'/g, '’')]) || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || CSYM[e.k || e.c] || 'nota';
+const symKey = e => { const g = e.user ? '' : (e.tag || '').toLowerCase().replace(/'/g, '’'); return isSagra(e) ? 'spiedo' : GSYM[g] || (TSYM.find(([r]) => r.test(e.t)) || [])[1] || GLATE[g] || CSYM[e.k || e.c] || 'nota'; };
 const sym = e => e.c === 'poi' && !e.user ? artOf(e) : ART[symKey(e)] || ART.nota;
 const csym = k => ART[CSYM[k]] || ART.nota;
 const stamp = (e, cls = '', extra = '') => `<span class="stamp sh-${e.sh || 'tondo'} ${cls}" style="--pc:${e.col || '#151515'}">${artOf(e)}${extra}</span>`;
@@ -518,18 +522,30 @@ let REC = null;
 const recOn = k => { REC ||= PLACES.filter(x => x.wn).map(x => ({ p: x, days: recDays(x.wn) })).filter(x => x.days.length);
   const g = new Date(); g.setDate(g.getDate() + k); return REC.filter(x => x.days.some(([m, n]) => m === g.getMonth() && n === g.getDate())).map(x => x.p); };
 const recBlock = (k, sub) => { const r = recOn(k); return r.length ? `<div class="group ${sub ? 'is-sub' : ''}">Ricorrenze · ${r.length}</div><p class="sf-small rec-lead">${ill('pignarul', 'ill-rec')}Si usa da sempre in questo giorno. Il programma di quest’anno va controllato.</p>${r.map(row).join('')}` : ''; };
+let largoK = { chiave: '', k: 1 };
 function drawPins(list) {
   markers.forEach(m => m.remove()); markers = [];
-  const groups = [], z = map.getZoom(), allPlaces = only === 'poi' || !!q.trim();
+  let groups = []; const z = map.getZoom(), allPlaces = only === 'poi' || !!q.trim();
   /* i luoghi fissi non devono affollare: da lontano solo i luoghi simbolo, gli altri compaiono avvicinandosi */
   dotIds = allPlaces || z >= DOTS_Z ? [] : list.filter(e => isPlace(e) && e.r !== 1 && e.id !== selected && !isFav(e.id)).map(e => e.id);   /* v37: il filtro dei puntini lo mette ordina() */
   list = list.filter(e => !isPlace(e) || e.id === selected || allPlaces || isFav(e.id) || (e.r === 1 ? z >= 6.8 : z >= DOTS_Z));
-  list.slice().sort((a, b) => (b.id === selected) - (a.id === selected) || isFav(b.id) - isFav(a.id) || (a.r || 0) - (b.r || 0) || count(b) - count(a)).forEach(e => {
+  const ord = list.slice().sort((a, b) => (b.id === selected) - (a.id === selected) || isFav(b.id) - isFav(a.id) || (a.r || 0) - (b.r || 0) || count(b) - count(a));
+  const fai = k => { const gs = []; ord.forEach(e => {
     const p = map.project(e.ll), solo = e.id === selected || isFav(e.id) || !!e.mine;   /* il proprio pin non finisce mai in un mucchio */
-    const g = solo ? null : groups.find(g => !g.solo && g.place === isPlace(e) && Math.hypot(g.p.x - p.x, g.p.y - p.y) < (g.place ? (z < 8 ? 20 : 26) : 30 + SIZE[tier(g.items[0])][0] / 4));
-    g ? g.items.push(e) : groups.push({ p, items: [e], solo, place: isPlace(e) });
-  });
-  groups.forEach(g => {
+    const g = solo ? null : gs.find(g => !g.solo && g.place === isPlace(e) && Math.hypot(g.p.x - p.x, g.p.y - p.y) < (g.place ? (z < 8 ? 20 : 26) : (30 + SIZE[tier(g.items[0])][0] / 4) * k));
+    g ? g.items.push(e) : gs.push({ p, items: [e], solo, place: isPlace(e) }); }); return gs; };
+  /* v39 · i giorni pieni (cento e passa eventi): se sullo schermo ci sono più mucchi di quanti ce ne stanno comodi, si raccolgono a distanza
+     più larga. Restano pochi numeri ben staccati e c'è posto per i nomi; nei giorni normali non cambia niente. La misura scelta resta ferma
+     finché non cambia la vista, così aprire una scheda non rimescola i mucchi */
+  { const C = map.getContainer(), cw = C.clientWidth, ch = C.clientHeight, ce = map.getCenter();
+    const su = wide.matches ? 40 : Math.round(($('count')?.getBoundingClientRect().bottom || 196) - C.getBoundingClientRect().top + 4), giu = wide.matches ? 92 : padSotto();
+    const posto = Math.max(8, Math.min(40, Math.round((cw - 26) * Math.max(120, ch - su - giu) / 15000)));
+    const inVista = gs => gs.filter(g => !g.place && !g.solo && g.p.x > 0 && g.p.x < cw && g.p.y > 0 && g.p.y < ch).length;
+    const chiave = [z.toFixed(2), ce.lng.toFixed(3), ce.lat.toFixed(3), cw, ch, when, only, q.trim(), list.length].join('|');
+    let k = 1;
+    if (largoK.chiave === chiave) k = largoK.k; else { while (k < 2.3 && inVista(fai(k)) > posto) k *= 1.2; largoK = { chiave, k }; }
+    groups = fai(k); }
+  const disegna = () => { markers.forEach(m => m.remove()); markers = []; groups.forEach(g => {
     const e = g.items[0], el = document.createElement('div');
     el.className = 'mk'; el.tabIndex = 0; el.setAttribute('role', 'button');
     if (g.items.length > 1) {
@@ -539,6 +555,9 @@ function drawPins(list) {
       if (g.place) el.innerHTML = stamp(e, `poi-art ${e.r === 1 ? 'is-top' : ''}`, `<b class="poi-n">${g.items.length}</b>`);
       el.onclick = ev => { ev.stopPropagation();
         const b = new maplibregl.LngLatBounds(); g.items.forEach(x => b.extend(x.ll));
+        /* v39 · eventi nello stesso identico punto (la stessa piazza, lo stesso teatro): avvicinarsi non li separa mai, quindi si apre il loro elenco */
+        const a = map.project(b.getSouthWest()), c = map.project(b.getNorthEast()), daVicino = Math.hypot(a.x - c.x, a.y - c.y) * Math.pow(2, 14.5 - map.getZoom());
+        if (!g.place && (daVicino < 34 || map.getZoom() > 13.5)) return openGroup(g.items);
         map.getZoom() > 13.5 ? open(e.id) : map.fitBounds(b, { padding: 120, maxZoom: 14, animate: !calm.matches }); };
     } else {
       el.setAttribute('aria-label', (isFav(e.id) ? 'Tra i tuoi preferiti: ' : '') + e.t);
@@ -549,7 +568,17 @@ function drawPins(list) {
     const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] }).setLngLat(g.items.length > 1 ? g.items[0].ll : e.ll).addTo(map);
     el.style.zIndex = e.id === selected ? 9 : isFav(e.id) ? 8 : g.place ? 0 : (g.items.length > 1 ? 1 : 2 + tier(e)) + (isLive(e) ? 1 : 0);
     m._g = g; markers.push(m);
-  });
+  }); };
+  disegna();
+  /* v39 · due foglietti non si devono mai pestare. Dopo averli disegnati si misurano come sono davvero (bordo, ombra e testa della puntina
+     compresi): se due si toccano diventano un mucchio solo, e si ridisegna. Chi sta fuori dai mucchi (scelto, preferiti, i propri) lo scosta ordina() */
+  for (let giro = 0; giro < 6; giro++) {
+    const B = markers.filter(m => m._g && !m._g.place && !m._g.solo).map(m => ({ g: m._g, r: [...m.getElement().querySelectorAll('.sf-pin, .sf-cluster, .sf-pin__state, .sf-pin__title, .pin-n, .esempio')].map(x => { const r = x.getBoundingClientRect(); if (r.width < .5) return null;
+      const su = x.matches('.sf-pin') ? parseFloat(getComputedStyle(x).fontSize) * .66 + 3 : x.matches('.sf-cluster') ? 8 : 1, d = x.matches('.sf-pin, .sf-cluster') ? 8 : 1; return { l: r.left - d, t: r.top - su, r: r.right + d + 1, b: r.bottom + d }; }).filter(Boolean) }));
+    const via = new Set(), tocca = (a, b) => a.r.some(p => b.r.some(o => Math.min(p.r, o.r) - Math.max(p.l, o.l) > 0 && Math.min(p.b, o.b) - Math.max(p.t, o.t) > 0));
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (via.has(a.g) || via.has(b.g) || !tocca(a, b)) continue;
+      const [tiene, entra] = a.g.items.length >= b.g.items.length ? [a.g, b.g] : [b.g, a.g]; tiene.items.push(...entra.items); via.add(entra); }
+    if (!via.size) break; groups = groups.filter(g => !via.has(g)); disegna(); }
 }
 /* ---------- v37 · ordine sulla mappa: a ogni zoom niente deve coprire niente ----------
    Chi vince, dall'alto:
@@ -604,32 +633,40 @@ function ordina() {
   /* 2 · i capoluoghi */
   const px = capoPx(z), casette = z < 11.2, pieni = [];
   CAPO.forEach(c => { c.el.style.setProperty('--capo', px + 'px'); c.el.classList.toggle('no-d', !casette); c.el.classList.remove('is-via'); });
-  CAPO.forEach(c => {
+  const metti = ordine => { pieni.length = 0; ordine.forEach(c => { c.el.classList.remove('is-via'); c.el.classList.toggle('no-d', !casette); c.stretto = false;
     const p = map.project(c.ll), X = M.left + p.x, Y = M.top + p.y; c.box = null;
     /* fuori dallo schermo non serve; e da molto vicino nemmeno: sei dentro la città, lì contano strade e posti */
     if (z >= 12.6 || X < M.left - 40 || X > M.right + 40 || Y < M.top - 40 || Y > M.bottom + 40) { c.el.classList.add('is-via'); return; }
     /* la città è finita sotto un comando (la testata, il pulsante attacca, le schede in basso): il suo nome da solo non direbbe niente */
     if (molli.some(o => X > o.l && X < o.r && Y > o.t && Y < o.b)) { c.el.classList.add('is-via'); return; }
-    const w = c.el.offsetWidth, h = c.el.offsetHeight, d = casette ? c.el.querySelector('.capo-d') : null, dw = d ? d.getBoundingClientRect().width : 0, dh = d ? d.getBoundingClientRect().height : 0;
-    /* di base: le casette sopra il punto e il nome appena sotto, come nella cartina */
-    const bx = -w / 2, by = casette ? -dh : 3;
-    const pezzi = (dx, dy) => { const l = X + bx + dx, t = Y + by + dy; return [{ l, t: t + dh, r: l + w, b: t + h }].concat(dh ? [{ l: l + w / 2 - dw / 2, t, r: l + w / 2 + dw / 2, b: t + dh }] : []); };
-    const costo = (dx, dy) => { let s = Math.hypot(dx, dy) * 1.2 - (dx === c.dx && dy === c.dy ? 6 : 0), duro = 0, taglio = 0;
-      pezzi(dx, dy).forEach(b => {
-        fermi.forEach(o => { const a = ovl(b, o, 1); s += a * (o.nota ? 15 : 100); if (!o.nota) duro += a; });
-        pieni.forEach(o => { const a = ovl(b, o); s += a * 100; duro += a; });
-        molli.forEach(o => { s += ovl(b, o) * 40; });
-        tR.forEach(o => { const a = ovl(b, o.r, 2); s += a * (z >= 10 ? 60 : 0.05); if (z >= 10) duro += a; });
-        const fuori = (Math.max(0, M.left + 3 - b.l) + Math.max(0, b.r - M.right + 3)) * (b.b - b.t) + (Math.max(0, M.top + 3 - b.t) + Math.max(0, b.b - M.bottom + 3)) * (b.r - b.l);   /* tagliato dal bordo dello schermo = coperto */
-        s += fuori * 100; taglio += fuori; });
-      return [s, duro, taglio]; };
-    let best = [0, 0, ...costo(0, 0)];
-    GIRI.forEach(([ux, uy]) => { for (let k = 1; k <= 7; k++) { const dx = ux * k * 14, dy = uy * k * 11, [s, duro, taglio] = costo(dx, dy); if (s < best[2]) best = [dx, dy, s, duro, taglio]; } });
-    /* se nemmeno spostandolo trova un punto libero (capita agli angoli dello schermo, o da vicino dove contano di più i posti) sparisce */
-    if (best[3] > 40 || best[4] > 30) { c.el.classList.add('is-via'); return; }   /* un nome coperto o mozzato dal bordo dello schermo non si mostra: meglio niente che mezzo nome */
-    c.dx = best[0]; c.dy = best[1]; c.mk.setOffset([Math.round(bx + c.dx), Math.round(by + c.dy)]);
-    c.box = pezzi(c.dx, c.dy); pieni.push(...c.box.map(b => ({ l: b.l - 6, t: b.t - 3, r: b.r + 6, b: b.b + 4 })));   /* un po' d'aria attorno: niente deve toccare il nome */
-  });
+    /* v39 · il nome resta vicino alla sua città: al massimo una settantina di pixel. Un nome finito lontano non dice più
+       dov'è la città. Se con le casette non trova posto prova col solo nome, che è più piccolo; se nemmeno così, sparisce */
+    const w = c.el.offsetWidth, d = c.el.querySelector('.capo-d');
+    const prova = conD => { c.el.classList.toggle('no-d', !conD); const h = c.el.offsetHeight, dr = conD && d ? d.getBoundingClientRect() : null, dw = dr ? dr.width : 0, dh = dr ? dr.height : 0;
+      /* di base: le casette sopra il punto e il nome appena sotto, come nella cartina */
+      const bx = -w / 2, by = conD ? -dh : 3;
+      const pezzi = (dx, dy) => { const l = X + bx + dx, t = Y + by + dy; return [{ l, t: t + dh, r: l + w, b: t + h }].concat(dh ? [{ l: l + w / 2 - dw / 2, t, r: l + w / 2 + dw / 2, b: t + dh }] : []); };
+      const costo = (dx, dy) => { let s = Math.hypot(dx, dy) * 1.2 - (dx === c.dx && dy === c.dy ? 6 : 0), duro = 0, taglio = 0;
+        pezzi(dx, dy).forEach(b => {
+          fermi.forEach(o => { const a = ovl({ l: b.l - 3, t: b.t - 1, r: b.r + 3, b: b.b + 1 }, o, 1); s += a * (o.nota ? 15 : 100); if (!o.nota) duro += a; });   /* un filo d'aria: il nome non deve nemmeno sfiorare un foglietto */
+          pieni.forEach(o => { const a = ovl(b, o); s += a * 100; duro += a; });
+          molli.forEach(o => { s += ovl(b, o) * 40; });
+          tR.forEach(o => { const a = ovl(b, o.r, 2); s += a * (z >= 10 ? 60 : 0.05); if (z >= 10) duro += a; });
+          const fuori = (Math.max(0, M.left + 3 - b.l) + Math.max(0, b.r - M.right + 3)) * (b.b - b.t) + (Math.max(0, M.top + 3 - b.t) + Math.max(0, b.b - M.bottom + 3)) * (b.r - b.l);   /* tagliato dal bordo dello schermo = coperto */
+          s += fuori * 100; taglio += fuori; });
+        return [s, duro, taglio]; };
+      let best = [0, 0, ...costo(0, 0)];
+      GIRI.forEach(([ux, uy]) => { for (let k = 1; k <= 5; k++) { const dx = ux * k * 14, dy = uy * k * 11; if (Math.hypot(dx, dy) > 72) continue; const [s, duro, taglio] = costo(dx, dy); if (s < best[2]) best = [dx, dy, s, duro, taglio]; } });
+      return { best, bx, by, pezzi, ok: best[3] <= 40 && best[4] <= 30 }; };
+    let P = prova(casette); if (!P.ok && casette) P = prova(false);
+    /* un nome coperto o mozzato dal bordo dello schermo non si mostra: meglio niente che mezzo nome */
+    if (!P.ok) { c.el.classList.add('is-via'); c.stretto = true; return; }
+    c.dx = P.best[0]; c.dy = P.best[1]; c.mk.setOffset([Math.round(P.bx + c.dx), Math.round(P.by + c.dy)]);
+    c.box = P.pezzi(c.dx, c.dy); pieni.push(...c.box.map(b => ({ l: b.l - 6, t: b.t - 3, r: b.r + 6, b: b.b + 4 })));   /* un po' d'aria attorno: niente deve toccare il nome */
+  }); return ordine.filter(c => c.stretto).length; };
+  /* v39 · chi viene messo per primo si prende il posto migliore. Se così un nome resta senza posto si riprova mettendo prima quello,
+     e si tiene il giro che ne lascia fuori di meno */
+  { const fuori = metti(CAPO); if (fuori) { const st = CAPO.filter(c => c.stretto); if (metti([...st, ...CAPO.filter(c => !st.includes(c))]) >= fuori) metti(CAPO); } }
   /* 3 · i nomi delle zone: si spostano di poco; se il nome non ha posto spariscono, se manca posto solo al disegno resta il nome */
   ZONE.forEach(a => { a.el.classList.remove('is-via', 'no-d'); a.mk.setOffset([0, 0]); });
   ZONE.forEach(a => { if (z < 6.8) { a.el.classList.add('is-via'); return; }   /* col Friuli piccolo così non c'è posto per i nomi delle zone */
@@ -866,6 +903,15 @@ function openLegend() {
   $('x').onclick = close;
 }
 $('leg').onclick = ev => { ev.stopPropagation(); openLegend(); };
+/* v39 · l'elenco degli eventi che stanno in un solo mucchio: prima quelli con un orario, poi quelli che durano più giorni */
+function openGroup(items) {
+  closeMark(); addMenu(false); selected = null; line(null); if (!wide.matches && view !== 'map') setView('map', false); render();
+  const a = items.slice().sort((x, y) => (lungo(x) - lungo(y)) || (lungo(x) ? x.e - y.e : x.s - y.s)), dove = a.every(x => (x.a || x.p || '') === (a[0].a || a[0].p || '')) ? (a[0].a || a[0].p || '') : '';
+  sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
+    <div class="mucchio"><h2 class="sf-title">${a.length} eventi qui</h2><p class="sf-small lead">${dove ? 'Stesso posto: ' + esc(dove) + '. ' : 'Stanno nello stesso punto della mappa. '}Tocca quello che ti interessa.</p>${a.map(row).join('')}</div>`);
+  $('x').onclick = close;
+  document.querySelector('.mucchio').onclick = ev => { const r = ev.target.closest('.row'); if (r) open(r.dataset.id); };
+}
 
 /* ---------- colonna / lista ---------- */
 function row(e) {
@@ -901,6 +947,9 @@ const byDay = (ev, rec) => { const m = new Map(); ev.slice().sort((a, b) => a.s 
   if (rec && m.size) { const hi = Math.max(...m.keys()); for (let k = 7; k <= hi; k++) if (!m.has(k) && recOn(k).length) m.set(k, []); }
   return [...m].sort((a, b) => a[0] - b[0]).map(([k, rows]) => (rows.length ? block(dayLabel(k), rows) : `<div class="group">${dayLabel(k)}</div>`) + (rec ? recBlock(k, true) : '')).join(''); };
 const block = (title, rows) => rows.length ? `<div class="group">${title} · ${rows.length}</div>${rows.map(row).join('')}` : '';
+let lunghiOn = false, lunghiK = '';
+const lunghiBlock = rows => { const tutti = lunghiOn || !!q.trim() || rows.length <= 6;
+  return `<div class="group is-lunghi">Aperti più giorni · ${rows.length}</div><p class="sf-small lunghi-lead">Presepi, mostre, mercatini: durano più giorni, vacci quando vuoi. In cima quelli che finiscono prima.</p>${(tutti ? rows : rows.slice(0, 4)).map(row).join('')}${tutti ? '' : `<button class="sf-btn morepoi" id="moreLunghi"><i class="ti ti-chevron-down" aria-hidden="true"></i>Mostra tutti i ${rows.length}</button>`}`; };
 function drawPanel() {
   const p = $('panel'), v = view === 'map' ? 'list' : view;
   p.classList.toggle('is-on', view !== 'map');
@@ -908,6 +957,10 @@ function drawPanel() {
   if (v === 'list') {
     const list = visible(), timed = list.filter(e => isFinite(e.e)), F = q.trim() ? find(q.trim().toLowerCase()) : null, evAll = timed.filter(e => !e.demo), ev = F ? evAll.filter(e => !F.around.has(e.id)) : evAll, aro = F ? evAll.filter(e => F.around.has(e.id)).sort((x, y) => x.s - y.s) : [], fake = timed.filter(e => e.demo), d = new Date(); if (typeof when === 'number') d.setDate(d.getDate() + when);
     const nx = ev.length ? null : nextDay();
+    /* v39 · con gli eventi automatici un giorno ne ha più di cento, e quattro su cinque sono presepi, mostre e mercatini aperti per settimane:
+       stanno in un gruppo a parte in fondo, chiuso, così in cima resta quello che succede a un'ora precisa. Sotto gli otto non vale la pena */
+    const piuGiorni = (typeof when === 'number' || when === 'now') && !near && !kidsPage() ? ev.filter(lungo).sort((a, b) => a.e - b.e || a.s - b.s) : [], aParte = piuGiorni.length > 8;
+    { const kL = when + '|' + only; if (kL !== lunghiK) { lunghiK = kL; lunghiOn = false; } }
     const nxBtn = nx ? `<button class="sf-btn sf-btn--primary gonext" id="goNext" data-o="${nx.o}"><i class="ti ti-arrow-right" aria-hidden="true"></i>${nx.o === 'later' ? 'Guarda più avanti' : 'Vai a ' + nx.n}</button>` : '';
     const nEv = ev.length, nSt = ev.filter(star).length, kd = only === 'kids' ? ' per i più piccoli' : only === 'sagre' ? ' tra le sagre' : '';
     const tags = Object.entries(ev.reduce((o, e) => { const h = hash(e); if (h) o[h] = (o[h] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -916,7 +969,7 @@ function drawPanel() {
     const title = only === 'note' ? 'Note' : KP ? SPEC[only].n : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'later' ? 'Più avanti' : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
     p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : KP && only === 'sagre' ? (nEv ? (nEv === 1 ? '1 sagra' : nEv + ' sagre') + ' in programma, da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' : 'Per ora non c’è nessuna sagra in programma.') : KP ? (nEv ? (nEv === 1 ? '1 cosa' : nEv + ' cose') + (kidsFree ? ' gratis' : '') + ' da fare con i bambini' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + ', da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' + (!kidsFree && nFree ? (nFree === 1 ? ' Una è gratis.' : ' ' + nFree + ' sono gratis.') : '') + ageNote() : 'Per ora non c’è niente' + (kidsFree ? ' di gratuito' : '') + ' in programma per i più piccoli' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + '.' + ageNote()) : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${KP && only === 'kids' ? agesRow() : ''}${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
       ${only === 'note' ? marksBlock() : ''}
-      ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : KP ? byDay(ev, false) : when === 'later' && !q.trim() ? byDay(ev, !only) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e)))}${typeof when === 'number' && !only && !q.trim() ? recBlock(when) : ''}${block('Nei dintorni, entro 12 km', aro)}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
+      ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : KP ? byDay(ev, false) : when === 'later' && !q.trim() ? byDay(ev, !only) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e) && !(aParte && lungo(e)))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e) && !(aParte && lungo(e)))) + (aParte ? lunghiBlock(piuGiorni) : '')}${typeof when === 'number' && !only && !q.trim() ? recBlock(when) : ''}${block('Nei dintorni, entro 12 km', aro)}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
         : block(near ? 'Posti qui vicino' : 'Posti da vedere', near ? list.filter(e => !isFinite(e.e)).sort(byDist).slice(0, 5) : list.filter(e => !isFinite(e.e) && (!e.pk || e.r === 1)).slice(0, 5)) + (PLACES.length && !only ? `<button class="sf-btn morepoi" id="morePoi"><i class="ti ti-map-search" aria-hidden="true"></i>Tutti i ${PLACES.length} posti e le leggende</button>` : '')}
       ${only === 'poi' && !q.trim() && LORE.length ? `<div class="group is-lore">Si racconta in Friuli · ${LORE.length}</div><p class="sf-small lore-lead">Creature, fiabe, riti e storie che non stanno in un punto solo. Tocca un titolo per leggerla.</p>${loreBlock(LORE)}` : ''}
       ${only !== 'note' && loreHit(q).length ? `<div class="group is-lore">Si racconta in Friuli · ${loreHit(q).length}</div>${loreHit(q).map(loreCard).join('')}` : ''}
@@ -926,6 +979,7 @@ function drawPanel() {
     if ($('goNext')) $('goNext').onclick = () => { when = $('goNext').dataset.o === 'later' ? 'later' : +$('goNext').dataset.o; drawDays(); render(); $('panel').scrollTop = 0; };
     if ($('tagsrow')) $('tagsrow').onclick = ev => { const b = ev.target.closest('button'); if (b) { byHash(b.dataset.h); render(); } };
     if ($('morePoi')) $('morePoi').onclick = () => { setOnly('poi'); $('panel').scrollTop = 0; };
+    if ($('moreLunghi')) $('moreLunghi').onclick = () => { const y = $('panel').scrollTop; lunghiOn = true; drawPanel(); $('panel').scrollTop = y; };
     p.querySelectorAll('[data-mark]').forEach(b => { b.onclick = () => { if (!wide.matches) setView('map'); openMark(b.dataset.mark); }; });
   } else if (v === 'saved') {
     const list = all().filter(e => going.includes(e.id)).sort((a, b) => a.s - b.s);
