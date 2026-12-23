@@ -223,7 +223,21 @@ const me = () => nick.trim() || 'tu';
 
 /* ---------- bacheca condivisa ---------- */
 const fail = err => { console.warn(err); toast(err?.status === 422 || /anonymous/i.test(err?.message || '') ? 'Accesso non ancora attivo: riprova tra poco.' : 'Non riesco a salvare: controlla la connessione.'); return sync(); };
-const needNick = () => { if (!cloud || nick.trim()) return false; close(true); setView('me'); toast('Prima scegli un soprannome.'); setTimeout(() => $('nick')?.focus(), 50); return true; };
+/* soprannome chiesto sul posto: il modulo o il tasto da cui si è partiti resta com'è e riparte da solo appena salvato */
+const needNick = () => { if (!cloud || nick.trim()) return false; if ($('nickAsk')) return true;
+  const ev = window.event, form = ev?.type === 'submit' ? ev.target : null, btn = form ? null : ev?.target?.closest?.('button'), fid = form?.id, bid = btn?.id;
+  const w = document.createElement('div'); w.id = 'nickAsk'; w.className = 'nick-ask'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'nickAskT');
+  w.innerHTML = `<form class="sf-form nick-ask__card" novalidate><h2 class="sf-title" id="nickAskT">Come ti chiami?</h2><p class="sf-small">Scegli un soprannome: è la firma su quello che attacchi e scrivi. Lo scegli una volta sola.</p><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nickQ" maxlength="20" placeholder="Es. marta.ud" autocapitalize="none" autocomplete="nickname" enterkeyhint="done"><span class="sf-err" id="nickQErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scrivi un soprannome.</span></label><button class="sf-btn sf-btn--primary sf-btn--block" type="submit">Salva e continua</button><button class="sf-btn sf-btn--ghost sf-btn--block" type="button" id="nickNo">Annulla</button></form>`;
+  document.body.appendChild(w);
+  const shut = () => w.remove();
+  w.onclick = e2 => { if (e2.target === w) shut(); }; w.querySelector('#nickNo').onclick = shut;
+  w.addEventListener('keydown', e2 => { if (e2.key === 'Escape') { e2.stopPropagation(); shut(); } });
+  w.firstElementChild.onsubmit = e2 => { e2.preventDefault(); e2.stopPropagation(); const v = $('nickQ').value.trim().replace(/^@/, '').slice(0, 24);
+    if (!v) { $('nickQErr').hidden = false; $('nickQ').focus(); return; }
+    nick = v; store.set('nick', nick); shut();
+    cloud.nick(nick).then(() => { toast('Mandi @' + nick + '!'); const f = form?.isConnected ? form : fid && $(fid), b = btn?.isConnected ? btn : bid && $(bid);
+      if (f) f.requestSubmit(); else if (b) b.click(); else sync(); }, fail); };
+  setTimeout(() => $('nickQ')?.focus(), 50); return true; };
 async function sync() {
   if (!cloud) return;
   try {
@@ -508,7 +522,7 @@ function drawPins(list) {
   dotIds = allPlaces || z >= DOTS_Z ? [] : list.filter(e => isPlace(e) && e.r !== 1 && e.id !== selected && !isFav(e.id)).map(e => e.id);   /* v37: il filtro dei puntini lo mette ordina() */
   list = list.filter(e => !isPlace(e) || e.id === selected || allPlaces || isFav(e.id) || (e.r === 1 ? z >= 6.8 : z >= DOTS_Z));
   list.slice().sort((a, b) => (b.id === selected) - (a.id === selected) || isFav(b.id) - isFav(a.id) || (a.r || 0) - (b.r || 0) || count(b) - count(a)).forEach(e => {
-    const p = map.project(e.ll), solo = e.id === selected || isFav(e.id);
+    const p = map.project(e.ll), solo = e.id === selected || isFav(e.id) || !!e.mine;   /* il proprio pin non finisce mai in un mucchio */
     const g = solo ? null : groups.find(g => !g.solo && g.place === isPlace(e) && Math.hypot(g.p.x - p.x, g.p.y - p.y) < (g.place ? (z < 8 ? 20 : 26) : 30 + SIZE[tier(g.items[0])][0] / 4));
     g ? g.items.push(e) : groups.push({ p, items: [e], solo, place: isPlace(e) });
   });

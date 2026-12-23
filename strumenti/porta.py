@@ -82,6 +82,52 @@ if 'name="color-scheme"' not in html:
 if "cssv('--map-water'" in (DST / 'app.js').read_text(encoding='utf-8') and '--map-water:#121C22' in (DST / 'style.css').read_text(encoding='utf-8'):
     html = once(r'</head>', '<style>:root{--map-water:#8FB6EF}</style>\n</head>', html)
     print('porta.py: aggiunto il rimedio per --map-water (mare scuro)')
+# Rimedi del sito ad app.js (23/12/2026). Sono cambi piccoli e a testo esatto, fatti qui perché sul sito vero i pin non
+# "restavano": 1) chi non aveva ancora un soprannome veniva portato nel Profilo e il modulo già scritto andava perso;
+# 2) chiusa la scheda, il proprio pin finiva dentro un mucchio col numero e non si vedeva più.
+# Quando la grafica li porta nel suo app.js (riconosciuti dalla scritta di controllo) qui non si fa più niente.
+RIMEDI = [
+    ('nickAsk', "const needNick = () => { if (!cloud || nick.trim()) return false; close(true); setView('me'); toast('Prima scegli un soprannome.'); setTimeout(() => $('nick')?.focus(), 50); return true; };",
+     """/* soprannome chiesto sul posto: il modulo o il tasto da cui si è partiti resta com'è e riparte da solo appena salvato */
+const needNick = () => { if (!cloud || nick.trim()) return false; if ($('nickAsk')) return true;
+  const ev = window.event, form = ev?.type === 'submit' ? ev.target : null, btn = form ? null : ev?.target?.closest?.('button'), fid = form?.id, bid = btn?.id;
+  const w = document.createElement('div'); w.id = 'nickAsk'; w.className = 'nick-ask'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'nickAskT');
+  w.innerHTML = `<form class="sf-form nick-ask__card" novalidate><h2 class="sf-title" id="nickAskT">Come ti chiami?</h2><p class="sf-small">Scegli un soprannome: è la firma su quello che attacchi e scrivi. Lo scegli una volta sola.</p><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nickQ" maxlength="20" placeholder="Es. marta.ud" autocapitalize="none" autocomplete="nickname" enterkeyhint="done"><span class="sf-err" id="nickQErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scrivi un soprannome.</span></label><button class="sf-btn sf-btn--primary sf-btn--block" type="submit">Salva e continua</button><button class="sf-btn sf-btn--ghost sf-btn--block" type="button" id="nickNo">Annulla</button></form>`;
+  document.body.appendChild(w);
+  const shut = () => w.remove();
+  w.onclick = e2 => { if (e2.target === w) shut(); }; w.querySelector('#nickNo').onclick = shut;
+  w.addEventListener('keydown', e2 => { if (e2.key === 'Escape') { e2.stopPropagation(); shut(); } });
+  w.firstElementChild.onsubmit = e2 => { e2.preventDefault(); e2.stopPropagation(); const v = $('nickQ').value.trim().replace(/^@/, '').slice(0, 24);
+    if (!v) { $('nickQErr').hidden = false; $('nickQ').focus(); return; }
+    nick = v; store.set('nick', nick); shut();
+    cloud.nick(nick).then(() => { toast('Mandi @' + nick + '!'); const f = form?.isConnected ? form : fid && $(fid), b = btn?.isConnected ? btn : bid && $(bid);
+      if (f) f.requestSubmit(); else if (b) b.click(); else sync(); }, fail); };
+  setTimeout(() => $('nickQ')?.focus(), 50); return true; };"""),
+    ('|| !!e.mine;', "const p = map.project(e.ll), solo = e.id === selected || isFav(e.id);",
+     "const p = map.project(e.ll), solo = e.id === selected || isFav(e.id) || !!e.mine;   /* il proprio pin non finisce mai in un mucchio */"),
+]
+RIMEDI_CSS = ('<style>.nick-ask,.nick-ask *{box-sizing:border-box}.nick-ask{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;'
+              'padding:calc(env(safe-area-inset-top) + 14vh) 16px 16px;background:rgba(10,10,10,.5)}'
+              '.nick-ask__card.sf-form{width:100%;max-width:360px;background:var(--paper,#F7F1EA);color:var(--ink,#0A0A0A);border:2.5px solid var(--ink,#0A0A0A);'
+              'padding:20px 18px 16px;box-shadow:7px 7px 0 0 var(--acid,#D4FF00);display:flex;flex-direction:column;gap:12px}'
+              '.nick-ask__card .sf-title,.nick-ask__card p{margin:0}.nick-ask .sf-small{color:var(--ink,#0A0A0A)}'
+              '.nick-ask .sf-input{background:#FFFDF6;border-color:var(--ink,#0A0A0A);color:var(--ink,#0A0A0A)}.nick-ask .sf-input::placeholder{color:#6B675E}'
+              '.nick-ask .sf-input:focus-visible,.nick-ask .sf-btn:focus-visible{outline:3px solid var(--ink,#0A0A0A);outline-offset:2px}'
+              '.nick-ask .sf-btn--ghost{color:var(--ink,#0A0A0A);background:none;border-color:transparent;box-shadow:none}.nick-ask .sf-err{color:var(--red-ink,#B3261E)}</style>')
+app = (DST / 'app.js').read_text(encoding='utf-8')
+fatti = []
+for segno, vecchio, nuovo in RIMEDI:
+    if segno in app:
+        continue
+    if app.count(vecchio) != 1:
+        sys.exit(f'porta.py: non trovo più in app.js il punto del rimedio «{segno}»: guardare se la grafica lo ha già sistemato a modo suo, poi aggiornare RIMEDI.')
+    app = app.replace(vecchio, nuovo); fatti.append(segno)
+if fatti:
+    (DST / 'app.js').write_text(app, encoding='utf-8')
+    print('porta.py: rimedi messi in app.js:', ', '.join(fatti))
+if 'nick-ask' in app and '.nick-ask{' not in (DST / 'style.css').read_text(encoding='utf-8'):
+    html = once(r'</head>', RIMEDI_CSS + '\n</head>', html)
+
 # Ogni script e foglio di stile locale prende in coda l'impronta del suo contenuto (app.js?v=1a2b3c4d): quando un file
 # cambia, cambia l'indirizzo, e il telefono non mescola un app.js nuovo con un carta.js vecchio rimasto in memoria.
 import hashlib
