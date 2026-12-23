@@ -1,3 +1,4 @@
 # Siti da provare. Uno per riga. La prova parte solo a mano (workflow "Aggiorna eventi", opzione sonda).
-# 22/12/2026 sera: sagrefvg.it, approvato da Roberto. Agosto, per vedere una sagra vera con la sua sala.
-https://sagrefvg.it/wp-json/tribe/events/v1/events?per_page=2&start_date=2026-08-01%2000:00:00&end_date=2026-08-10%2000:00:00
+# 23/12/2026: sito delle Pro Loco regionali, approvato da Roberto. Serve a vedere com'è fatta la pagina vista dai server di GitHub.
+https://www.prolocoregionefvg.it/eventi-delle-associate/ | id="event-cards":1500 | page=2:200 => /eventi-delle-associate/[a-z0-9-]+/ | event-date:500 | event-title:200 | class="testo":700 | event-sidebar:2600 | Organizzato da:200
+https://www.prolocoregionefvg.it/eventi-delle-associate/?page=4 | id="event-cards":900 => /eventi-delle-associate/[a-z0-9-]+/\?return | event-date:400 | event-sidebar:2600
