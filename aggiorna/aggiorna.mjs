@@ -207,14 +207,17 @@ const POSTO = /\b(via|viale|vicolo|piazza|piazzale|piazzetta|largo|corso|calle|r
 const ENTE = /\b(pro ?loco|comune|citt[aà]|associazione|ass\.|a\.?p\.?s\.?|a\.?s\.?d\.?|parrocchia|comitato|gruppo|circolo|teatro|museo|musei|fondazione|consorzio|societ[aà]|cooperativa|coop|coro|corale|banda|filarmonica|orchestra|biblioteca|cinema|ente|unpli|promoturismo|ecomuseo|universit[aà]|scuola|istituto|accademia|club|centro|parco|riserva|cai|alpini|a\.?n\.?a\.?|polisportiva|unione|federazione|confcommercio|camera di commercio|regione|diocesi|pieve|santuario|abbazia|castello|galleria|casa|villa|festival|srl|s\.r\.l|spa|s\.p\.a|onlus|odv|ets|compagnia|ensemble|quartetto|studio|laboratorio|cantina|azienda|agriturismo|hotel|rifugio|bar|ristorante|osteria|pub|libreria|oratorio|comunit[aà]|consulta|amici|borgo|rione|contrada)\b/i;
 function evento(r, fonte, cfg) {
   const giorno = (g, h = 0, m = 0) => /^\d{8}$/.test(g || '') ? +new Date(+g.slice(0, 4), g.slice(4, 6) - 1, +g.slice(6), h, m) : NaN;
-  const [lat, lon] = (r.punto || '').split(',').map(Number), o = /^(\d\d):(\d\d)$/.exec(r.ora || '');
+  /* "00:00" non è un orario affidabile: può essere la mezzanotte tra quel giorno e il dopo (messa di Natale) o un campo lasciato vuoto.
+     L'evento resta in quel giorno senza orario e dura fino all'una di notte. */
+  const mezzanotte = r.ora === '00:00';
+  const [lat, lon] = (r.punto || '').split(',').map(Number), o = mezzanotte ? null : /^(\d\d):(\d\d)$/.exec(r.ora || '');
   if (!r.id || !r.tit || !r.comune || !/^https:\/\//.test(r.url || '')) return 'riga incompleta';
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return 'senza punto sulla mappa';
   if (!(lat >= REGIONE.lat[0] && lat <= REGIONE.lat[1] && lon >= REGIONE.lon[0] && lon <= REGIONE.lon[1])) return 'fuori regione';
   if (/,/.test(r.comune)) return 'più comuni';
   if (/annullat|rinviat|sospes[oa]|cancellat/i.test(r.tit)) return 'annullato o rinviato';
   const piu = r.g2 && r.g2 !== r.g1;
-  const s = o ? giorno(r.g1, +o[1], +o[2]) : giorno(r.g1, 9), e = piu ? giorno(r.g2, 23) : o ? s + cfg.durata_minuti.predefinita * MIN : giorno(r.g1, 23);
+  const s = o ? giorno(r.g1, +o[1], +o[2]) : giorno(r.g1, 9), e = piu ? giorno(r.g2, 23) : o ? s + cfg.durata_minuti.predefinita * MIN : giorno(r.g1, mezzanotte ? 25 : 23);
   if (!Number.isFinite(s) || !(e > s)) return 'data non letta';
   const giorni = (e - s) / GIORNO, posto = (r.posto || '').replace(/\s*[·|]\s*.*$/, '').replace(/[\s.,;]+$/, '').trim();
   if (giorni > (fonte.giorni_massimi || 45)) return 'dura più di 45 giorni';
