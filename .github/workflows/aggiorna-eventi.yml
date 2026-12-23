@@ -53,7 +53,7 @@ jobs:
         run: |
           git config user.name "aggiorna-eventi"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add eventi.json aggiorna/stato.json aggiorna/da-controllare.json
+          git add eventi.json aggiorna/stato.json aggiorna/da-controllare.json aggiorna/raccolte
           if git diff --cached --quiet; then echo "niente di nuovo"; exit 0; fi
           git commit -m "Eventi: aggiornamento del $(TZ=Europe/Rome date +%F)"
           git pull --rebase

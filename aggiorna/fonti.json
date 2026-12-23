@@ -206,7 +206,15 @@
       "nome": "Turismo FVG",
       "tipo": "raccolta",
       "file": "raccolte/turismofvg.txt",
-      "sito": "https://www.turismofvg.it/eventi/"
+      "sito": "https://www.turismofvg.it/eventi/",
+      "togli_inizio": "^la magia del natale\\s*[:.–-]+\\s*"
+    },
+    {
+      "chiave": "proloco",
+      "nome": "Pro Loco del Friuli Venezia Giulia",
+      "tipo": "proloco",
+      "sito": "https://prolocoregionefvg.it/eventi-delle-associate/",
+      "giorni": 21
     }
   ]
 }
