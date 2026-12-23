@@ -326,6 +326,9 @@ const label = (id, kinds, minzoom, size, color, font = 'Caveat', more = {}) => (
   paint: { 'text-color': color, 'text-halo-color': PAL.paper, 'text-halo-width': 1.7 } });
 /* il gruppetto di case sta sopra il nome; da vicino sparisce e restano le casette del retino */
 const CASE = { 'icon-anchor': 'bottom', 'text-anchor': 'top', 'text-offset': [0, 0.02] };
+/* v37: il nome sta sotto le casette; se lì c'è un evento o un timbro prova a destra, a sinistra, poi sopra. Le casette possono mancare, il nome no */
+/* gli scarti sono in altezze di lettera e contano il timbro di un posto (27 px, sta 8 px sopra il punto): di lato vuol dire di fianco al timbro, sopra vuol dire sopra il timbro */
+const GIRA = { 'icon-anchor': 'bottom', 'text-variable-anchor-offset': ['top', [0, 0.25], 'left', [1.7, -1.0], 'right', [-1.7, -1.0], 'top-left', [1.3, 0.3], 'top-right', [-1.3, 0.3], 'bottom', [0, -3.0]], 'text-justify': 'auto', 'icon-optional': true, 'text-padding': 3 };
 const borgo = (a, b, c) => ['match', ['%', ['coalesce', ['get', 'rank'], 0], 3], 0, a, 1, b, c];
 const CIMA = ['match', ['%', ['coalesce', ['get', 'ele'], 0], 3], 0, 'm-cima1', 1, 'm-cima2', 'm-cima3'];
 const cover = (id, layer, filter, color, pattern) => [{ id, type: 'fill', source: 'o', 'source-layer': layer, ...(filter ? { filter } : {}), paint: { 'fill-color': color } }]
@@ -378,16 +381,19 @@ const style = {
       layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name'], ['get', 'ref']], 'text-font': ['Caveat'], 'text-size': W(12, 13.5, 14.5, 17), 'symbol-spacing': 260, 'text-max-angle': 40 },
       paint: { 'text-color': PAL.ink, 'text-halo-color': PAL.white, 'text-halo-width': 1.5 } },
     label('hamlet', ['hamlet', 'suburb'], 12.5, 14, PAL.soft),
-    label('village', ['village'], 10, W(10, 14, 14, 19), '#3B3833', 'Caveat', { ...CASE, 'icon-image': ['step', ['zoom'], borgo('m-borgo3', 'm-borgo2', 'm-borgo3'), 12.4, ''], 'icon-size': 0.6, 'icon-optional': true }),
-    label('town', ['town'], 8, W(8, 13.5, 14, 21), PAL.ink, 'Londrina', { ...CASE, 'text-letter-spacing': 0.02, 'icon-image': ['step', ['zoom'], borgo('m-borgo1', 'm-borgo2', 'm-borgo3'), 11.2, ''], 'icon-size': W(8, 0.5, 11, 0.72) }),
-    label('city', ['city'], 6, W(6, 17, 14, 30), PAL.ink, 'Londrina', { ...CASE, 'text-letter-spacing': 0.02,
-      /* v36: sotto lo zoom 9 «Gorizia» è spostato a destra di tre quarti di lettera: sta sul confine, e così esce intero sopra il bordo
-         invece di finire con la G sotto il timbro del sacrario di Oslavia. Da vicino torna centrato sotto le casette */
-      'text-offset': ['step', ['zoom'], ['match', ['get', 'name'], 'Gorizia', ['literal', [0.75, 0.02]], ['literal', [0, 0.02]]], 9, ['literal', [0, 0.02]]], 'icon-image': ['step', ['zoom'], 'm-citta', 11.2, ''], 'icon-size': W(6, 0.56, 11, 0.86) })
+    label('village', ['village'], 10, W(10, 14, 14, 19), '#3B3833', 'Caveat', { ...GIRA, 'icon-image': ['step', ['zoom'], borgo('m-borgo3', 'm-borgo2', 'm-borgo3'), 12.4, ''], 'icon-size': 0.6, 'icon-optional': true }),
+    label('town', ['town'], 8, W(8, 13.5, 14, 21), PAL.ink, 'Londrina', { ...GIRA, 'text-letter-spacing': 0.02, 'icon-image': ['step', ['zoom'], borgo('m-borgo1', 'm-borgo2', 'm-borgo3'), 11.2, ''], 'icon-size': W(8, 0.5, 11, 0.72) })
+    /* v37: i quattro capoluoghi non sono più qui: li scrive la pagina (CAPO, più sotto), grandi, e li sposta se un evento ci finisce sopra */
   ]
 };
-const map = new maplibregl.Map({ container: 'map', style, bounds: [[12.3, 45.55], [13.95, 46.67]], fitBoundsOptions: { padding: wide.matches ? { top: 40, bottom: 92, left: 40, right: 48 } : { top: Math.round(($('count')?.getBoundingClientRect().bottom || 196) + 4), bottom: Math.round(Math.min(205, innerHeight * .3)), left: 10, right: 16 } },
-  minZoom: 6.5, maxZoom: 14.5, maxBounds: [[10.9, 44.5], [15.4, 47.7]], dragRotate: false, pitchWithRotate: false, attributionControl: false });
+/* v37 · su telefono, alla prima vista, il Friuli deve stare sopra il pulsante «attacca» (prima Trieste ci finiva sotto).
+   Il margine sotto arriva fino al pulsante e alla striscia «da non perdere»; alla mappa restano comunque almeno 110 px */
+const padSotto = () => { const base = Math.round(Math.min(205, innerHeight * .3)), su = Math.round(($('count')?.getBoundingClientRect().bottom || 196) + 4), a = $('dock')?.getBoundingClientRect().top;   /* #dock è fermo anche mentre il pulsante saluta */
+  if (!a) return base; const fino = Math.round(innerHeight - a + 2);
+  return Math.round(Math.min(fino, innerHeight - su - 110)); };
+const pad0 = padSotto();
+const map = new maplibregl.Map({ container: 'map', style, bounds: [[12.3, 45.55], [13.95, 46.67]], fitBoundsOptions: { padding: wide.matches ? { top: 40, bottom: 92, left: 40, right: 48 } : { top: Math.round(($('count')?.getBoundingClientRect().bottom || 196) + 4), bottom: pad0, left: 10, right: 16 } },
+  minZoom: 6.2, maxZoom: 14.5, maxBounds: wide.matches ? [[10.9, 44.5], [15.4, 47.7]] : [[10.9, 43.3], [15.4, 48.5]], dragRotate: false, pitchWithRotate: false, attributionControl: false });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -398,11 +404,14 @@ const meMk = new maplibregl.Marker({ element: meEl }).setLngLat(origin()).addTo(
 
 const line = e => { const src = map.getSource('line'); if (!src) return;
   src.setData({ type: 'FeatureCollection', features: e ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: [origin(), e.ll] }, properties: {} }] : [] }); };
+const ZONE = [];
 map.on('load', () => {
   /* il Friuli è un foglio ritagliato a forbice e attaccato al muro: fuori c'è il muro, sotto due fogli colorati */
   const E = window.SF_EDGE;
   if (E) {
-    map.addSource('edge', { type: 'geojson', data: E.mask });
+    /* v37 · il muro arriva più lontano (vedi maxBounds): stesso buco a forma di Friuli, cornice più grande */
+    const muro = { ...E.mask, geometry: { ...E.mask.geometry, coordinates: [[[9.4, 42.2], [9.4, 49.6], [16.9, 49.6], [16.9, 42.2], [9.4, 42.2]], ...E.mask.geometry.coordinates.slice(1)] } };
+    map.addSource('edge', { type: 'geojson', data: muro });
     map.addLayer({ id: 'edge-acid', type: 'fill', source: 'edge', paint: { 'fill-color': PAL.acid, 'fill-antialias': false } });
     const SH = wide.matches ? 6 : 4; /* spessore dell'ombra: più sottile su telefono, dove il foglio è piccolo */
     map.addLayer({ id: 'edge-hot', type: 'fill', source: 'edge', paint: { 'fill-color': PAL.hot, 'fill-translate': [SH, SH], 'fill-antialias': false } });
@@ -431,12 +440,19 @@ map.on('load', () => {
   [['Carnia', 12.93, 46.46, -6, 1], ['Val Canale', 13.44, 46.5, 4], ['Alpi Giulie', 13.5, 46.39, -3, 1], ['Dolomiti Friulane', 12.52, 46.32, 5, 1], ['Magredi', 12.78, 46.05, -4], ['Valli del Natisone', 13.53, 46.15, 6],
     ['Collio', 13.5, 45.985, -5], ['Carso', 13.71, 45.775, -8], ['Laguna di Marano', 13.15, 45.732, 3], ['Laguna di Grado', 13.41, 45.712, -3], ['Golfo di Trieste', 13.56, 45.625, -4, 1], ['Bassa friulana', 13.2, 45.86, 3]].forEach(([t, lo, la, rot, big]) => {
     const el = document.createElement('div'); el.className = 'area' + (big ? '' : ' is-minor'); el.innerHTML = zd(t) + `<span style="transform:rotate(${rot}deg)">${t}</span>`;
-    new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lo, la]).addTo(map);
+    ZONE.push({ el, mk: new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lo, la]).addTo(map) });
   });
   map.addSource('poi', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(e => ({ type: 'Feature', geometry: { type: 'Point', coordinates: e.ll }, properties: { id: e.id, col: e.fam === 'memoria' ? '#44403C' : e.col } })) } });
-  map.addLayer({ id: 'poi-dots', type: 'circle', source: 'poi', maxzoom: DOTS_Z, filter: ['in', ['get', 'id'], ['literal', []]],
-    paint: { 'circle-radius': W(7, 2.4, 9.4, 4), 'circle-color': '#FBF8EE', 'circle-stroke-color': ['get', 'col'], 'circle-stroke-width': W(7, 1.3, 9.4, 1.9) } });
+  /* v37: i puntini dei posti sono simboli della cartina, sotto tutti i nomi: così dove c'è una scritta, un pin o un timbro il puntino non si disegna
+     (prima erano cerchi sempre sopra, e finivano dentro le parole). Valgono a ogni zoom: ci tornano anche i timbri che non trovano spazio */
+  map.addLayer({ id: 'poi-dots', type: 'symbol', source: 'poi', filter: ['in', ['get', 'id'], ['literal', []]],
+    layout: { 'icon-image': ['concat', 'dot-', ['coalesce', ['get', 'col'], '#151515']], 'icon-size': W(7, 0.6, 9.4, 1), 'icon-padding': 0 } }, map.getLayer('cime') ? 'cime' : undefined);
   map.on('mousemove', 'poi-dots', () => { map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', 'poi-dots', () => { map.getCanvas().style.cursor = ''; });
+  /* v37 · 'ingombri': quadratini invisibili messi sopra pin, timbri e nomi scritti in pagina (li aggiorna ordina()). È l'ultimo livello di scritte,
+     quindi la cartina lo sistema per primo e i suoi nomi non finiscono lì sotto: si spostano di lato o spariscono */
+  map.addImage('vuoto', { width: 8, height: 8, data: new Uint8Array(8 * 8 * 4) });
+  map.addSource('ingombri', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'ingombri', type: 'symbol', source: 'ingombri', layout: { 'icon-image': 'vuoto', 'icon-size': ['get', 's'], 'icon-allow-overlap': true, 'icon-padding': 1 } });
   map.addSource('line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'line', type: 'line', source: 'line', paint: { 'line-color': PAL.hot, 'line-width': 3, 'line-dasharray': [2, 1.6] } });
 });
@@ -489,7 +505,7 @@ function drawPins(list) {
   markers.forEach(m => m.remove()); markers = [];
   const groups = [], z = map.getZoom(), allPlaces = only === 'poi' || !!q.trim();
   /* i luoghi fissi non devono affollare: da lontano solo i luoghi simbolo, gli altri compaiono avvicinandosi */
-  if (map.getLayer('poi-dots')) map.setFilter('poi-dots', ['in', ['get', 'id'], ['literal', allPlaces ? [] : list.filter(e => isPlace(e) && e.r !== 1 && e.id !== selected && !isFav(e.id)).map(e => e.id)]]);
+  dotIds = allPlaces || z >= DOTS_Z ? [] : list.filter(e => isPlace(e) && e.r !== 1 && e.id !== selected && !isFav(e.id)).map(e => e.id);   /* v37: il filtro dei puntini lo mette ordina() */
   list = list.filter(e => !isPlace(e) || e.id === selected || allPlaces || isFav(e.id) || (e.r === 1 ? z >= 6.8 : z >= DOTS_Z));
   list.slice().sort((a, b) => (b.id === selected) - (a.id === selected) || isFav(b.id) - isFav(a.id) || (a.r || 0) - (b.r || 0) || count(b) - count(a)).forEach(e => {
     const p = map.project(e.ll), solo = e.id === selected || isFav(e.id);
@@ -515,15 +531,136 @@ function drawPins(list) {
     el.onkeydown = ev => { if (ev.key === 'Enter') el.click(); };
     const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] }).setLngLat(g.items.length > 1 ? g.items[0].ll : e.ll).addTo(map);
     el.style.zIndex = e.id === selected ? 9 : isFav(e.id) ? 8 : g.place ? 0 : (g.items.length > 1 ? 1 : 2 + tier(e)) + (isLive(e) ? 1 : 0);
-    markers.push(m);
+    m._g = g; markers.push(m);
   });
 }
+/* ---------- v37 · ordine sulla mappa: a ogni zoom niente deve coprire niente ----------
+   Chi vince, dall'alto:
+   1. eventi, mucchi di eventi, il posto scelto e i preferiti: non si nascondono e non si spostano mai;
+   2. i nomi dei quattro capoluoghi: grandi, scritti in pagina (non dentro la cartina) così si possono spostare di fianco a un evento;
+   3. i nomi delle zone col loro disegno: si spostano di poco, e se non c'è posto spariscono finché non ci si avvicina;
+   4. i timbri dei posti: restano dove c'è spazio, gli altri tornano puntini (si toccano lo stesso);
+   5. i nomi scritti nella cartina (cittadine, paesi, monti, acque): li sposta o li toglie la cartina stessa, che vede tutto quello
+      che c'è sopra attraverso il livello invisibile 'ingombri'. */
+const CAPO = [['Udine', 13.2358, 46.0634], ['Trieste', 13.7677, 45.6501], ['Pordenone', 12.6601, 45.9544], ['Gorizia', 13.6253, 45.9454]].map(([n, lo, la]) => {
+  const el = document.createElement('div'), a = CARTA.citta; el.className = 'capo is-via';
+  el.innerHTML = (a ? `<svg class="capo-d" viewBox="0 0 ${a.w} ${a.h}" aria-hidden="true"><path d="${a.d}" fill="currentColor" fill-rule="evenodd"/></svg>` : '') + `<span class="capo-n">${n}</span>`;
+  return { n, ll: [lo, la], el, mk: new maplibregl.Marker({ element: el, anchor: 'top-left' }).setLngLat([lo, la]).addTo(map), dx: 0, dy: 0 }; });
+/* grandezza del nome di un capoluogo: da lontano già ben più grande di una cittadina (che sta sui 13-14 px), poi cresce con lo zoom */
+const capoPx = z => { const S = [[6.2, 19], [6.9, 21], [8, 24], [10, 29], [12.6, 33]]; if (z <= S[0][0]) return S[0][1];
+  for (let i = 1; i < S.length; i++) if (z <= S[i][0]) return Math.round(S[i - 1][1] + (z - S[i - 1][0]) / (S[i][0] - S[i - 1][0]) * (S[i][1] - S[i - 1][1])); return S[S.length - 1][1]; };
+const rc = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 0.5 && r.height > 0.5 ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
+const ovl = (a, b, pad = 0) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l) - pad) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t) - pad);
+const GIRI = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+let dotIds = [], dotsK = '', ingombriK = '', ordinaT = 0;
+function ordina() {
+  const M = map.getContainer().getBoundingClientRect(); if (M.width < 50) return;
+  const z = map.getZoom(), fermi = [], molli = [];
+  markers.forEach(m => m.getElement().classList.remove('is-giu', 'no-h'));
+  /* 1 · quello che non si tocca: eventi e mucchi, il posto scelto, i preferiti, il segnaposto «tu», le note */
+  const eventi = markers.filter(m => m._g && (!m._g.place || m._g.solo)), timbri = markers.filter(m => m._g && m._g.place && !m._g.solo);
+  /* il foglietto di un evento è più grande della sua scatola: ha il bordo, l'ombra netta e la testa della puntina che sporge sopra */
+  const largo = (x, r) => { if (!x.matches('.sf-pin, .sf-cluster, .poi-art, .favp')) return r; const su = x.matches('.sf-pin') ? parseFloat(getComputedStyle(x).fontSize) * .66 + 1 : 6; return { l: r.l - 6, t: r.t - su, r: r.r + 7, b: r.b + 6 }; };
+  eventi.forEach(m => m.getElement().querySelectorAll('.sf-pin, .sf-cluster, .poi-art, .favp, .sf-pin__state, .sf-pin__title, .pin-n, .esempio').forEach(x => { const r = rc(x); if (r) fermi.push({ ...largo(x, r), o: m }); }));
+  { const d = rc(meEl), t = meEl.querySelector('span'); if (d) fermi.push(d);   /* la scritta «tu · …» sparisce se un evento le sta sopra */
+    if (t) { t.style.visibility = ''; const r = rc(t); if (r) { if (fermi.some(o => o.o && ovl(r, o, 1) > 0)) t.style.visibility = 'hidden'; else fermi.push(r); } } }
+  document.querySelectorAll('#map .tape-m span').forEach(x => { const r = rc(x); if (r) fermi.push(r); });   /* le puntine rosa sul bordo del foglio */
+  markEls.forEach(m => { const r = rc(m.getElement()); if (r) { const cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2; fermi.push({ l: cx - 6, r: cx + 6, t: cy - 6, b: cy + 6, nota: 1 }); } });
+  /* l'hashtag sotto un pin resta solo se non finisce sopra un altro evento */
+  eventi.forEach(m => { const h = m.getElement().querySelector('.pin-h'), r = rc(h); if (!r) return;
+    if (fermi.some(o => o.o !== m && !o.nota && ovl(r, o, 1) > 0)) m.getElement().classList.add('no-h'); else fermi.push({ ...r, o: m }); });
+  /* i comandi appoggiati sopra la mappa: un nome non ci deve finire sotto */
+  document.querySelectorAll('#count, #leg, #add, #add .attacca__pin, #rail, #addMenu:not([hidden]), .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, #side .top, #days, #cats, #side .tabs').forEach(x => { const r = rc(x); if (r && ovl(r, { l: M.left, t: M.top, r: M.right, b: M.bottom }) > 0) molli.push(r); });
+  const tR = timbri.map(m => ({ m, r: rc(m.getElement().querySelector('.poi-art, .favp') || m.getElement()) })).filter(x => x.r);
+  /* 2 · i capoluoghi */
+  const px = capoPx(z), casette = z < 11.2, pieni = [];
+  CAPO.forEach(c => { c.el.style.setProperty('--capo', px + 'px'); c.el.classList.toggle('no-d', !casette); c.el.classList.remove('is-via'); });
+  CAPO.forEach(c => {
+    const p = map.project(c.ll), X = M.left + p.x, Y = M.top + p.y; c.box = null;
+    /* fuori dallo schermo non serve; e da molto vicino nemmeno: sei dentro la città, lì contano strade e posti */
+    if (z >= 12.6 || X < M.left - 40 || X > M.right + 40 || Y < M.top - 40 || Y > M.bottom + 40) { c.el.classList.add('is-via'); return; }
+    /* la città è finita sotto un comando (la testata, il pulsante attacca, le schede in basso): il suo nome da solo non direbbe niente */
+    if (molli.some(o => X > o.l && X < o.r && Y > o.t && Y < o.b)) { c.el.classList.add('is-via'); return; }
+    const w = c.el.offsetWidth, h = c.el.offsetHeight, d = casette ? c.el.querySelector('.capo-d') : null, dw = d ? d.getBoundingClientRect().width : 0, dh = d ? d.getBoundingClientRect().height : 0;
+    /* di base: le casette sopra il punto e il nome appena sotto, come nella cartina */
+    const bx = -w / 2, by = casette ? -dh : 3;
+    const pezzi = (dx, dy) => { const l = X + bx + dx, t = Y + by + dy; return [{ l, t: t + dh, r: l + w, b: t + h }].concat(dh ? [{ l: l + w / 2 - dw / 2, t, r: l + w / 2 + dw / 2, b: t + dh }] : []); };
+    const costo = (dx, dy) => { let s = Math.hypot(dx, dy) * 1.2 - (dx === c.dx && dy === c.dy ? 6 : 0), duro = 0, taglio = 0;
+      pezzi(dx, dy).forEach(b => {
+        fermi.forEach(o => { const a = ovl(b, o, 1); s += a * (o.nota ? 15 : 100); if (!o.nota) duro += a; });
+        pieni.forEach(o => { const a = ovl(b, o); s += a * 100; duro += a; });
+        molli.forEach(o => { s += ovl(b, o) * 40; });
+        tR.forEach(o => { const a = ovl(b, o.r, 2); s += a * (z >= 10 ? 60 : 0.05); if (z >= 10) duro += a; });
+        const fuori = (Math.max(0, M.left + 3 - b.l) + Math.max(0, b.r - M.right + 3)) * (b.b - b.t) + (Math.max(0, M.top + 3 - b.t) + Math.max(0, b.b - M.bottom + 3)) * (b.r - b.l);   /* tagliato dal bordo dello schermo = coperto */
+        s += fuori * 100; taglio += fuori; });
+      return [s, duro, taglio]; };
+    let best = [0, 0, ...costo(0, 0)];
+    GIRI.forEach(([ux, uy]) => { for (let k = 1; k <= 7; k++) { const dx = ux * k * 14, dy = uy * k * 11, [s, duro, taglio] = costo(dx, dy); if (s < best[2]) best = [dx, dy, s, duro, taglio]; } });
+    /* se nemmeno spostandolo trova un punto libero (capita agli angoli dello schermo, o da vicino dove contano di più i posti) sparisce */
+    if (best[3] > 40 || best[4] > 30) { c.el.classList.add('is-via'); return; }   /* un nome coperto o mozzato dal bordo dello schermo non si mostra: meglio niente che mezzo nome */
+    c.dx = best[0]; c.dy = best[1]; c.mk.setOffset([Math.round(bx + c.dx), Math.round(by + c.dy)]);
+    c.box = pezzi(c.dx, c.dy); pieni.push(...c.box.map(b => ({ l: b.l - 6, t: b.t - 3, r: b.r + 6, b: b.b + 4 })));   /* un po' d'aria attorno: niente deve toccare il nome */
+  });
+  /* 3 · i nomi delle zone: si spostano di poco; se il nome non ha posto spariscono, se manca posto solo al disegno resta il nome */
+  ZONE.forEach(a => { a.el.classList.remove('is-via', 'no-d'); a.mk.setOffset([0, 0]); });
+  ZONE.forEach(a => { if (z < 6.8) { a.el.classList.add('is-via'); return; }   /* col Friuli piccolo così non c'è posto per i nomi delle zone */
+    const s0 = rc(a.el.querySelector('span')); if (!s0) return; const d0 = rc(a.el.querySelector('.area-d'));
+    const sh = (r, dx, dy) => ({ l: r.l + dx, r: r.r + dx, t: r.t + dy, b: r.b + dy });
+    const costo = (dx, dy) => { const S = sh(s0, dx, dy), D = d0 && sh(d0, dx, dy); let s = Math.hypot(dx, dy), nome = 0, dis = 0;
+      [...fermi, ...pieni].forEach(o => { if (o.nota) return; nome += ovl(S, o, 1); if (D) dis += ovl(D, o, 1); });
+      tR.forEach(o => { s += (ovl(S, o.r, 2) + (D ? ovl(D, o.r, 2) : 0)) * 0.05; });
+      nome += (Math.max(0, M.left + 2 - S.l) + Math.max(0, S.r - M.right + 2)) * (S.b - S.t);   /* un nome tagliato dal bordo dello schermo è come coperto */
+      molli.forEach(o => { nome += ovl(S, o); if (D) dis += ovl(D, o); });   /* e così uno finito sotto un comando */
+      return [s + nome * 100 + dis * 12, nome, dis]; };
+    let best = [0, 0, ...costo(0, 0)];
+    GIRI.forEach(([ux, uy]) => { for (let k = 1; k <= 3; k++) { const dx = ux * k * 13, dy = uy * k * 11, c = costo(dx, dy); if (c[0] < best[2]) best = [dx, dy, ...c]; } });
+    if (best[3] > 12) { a.el.classList.add('is-via'); return; }
+    a.mk.setOffset([best[0], best[1]]); pieni.push(sh(s0, best[0], best[1]));
+    if (d0) { if (best[4] > 12) a.el.classList.add('no-d'); else pieni.push(sh(d0, best[0], best[1])); }
+  });
+  /* 4 · i timbri dei posti: in ordine d'importanza, resta chi non tocca niente di più importante né un timbro già messo */
+  const tenuti = [], giu = [];
+  tR.forEach(({ m, r }) => { const cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2, rad = (r.r - r.l) / 2;
+    const tocca = [...fermi, ...pieni].some(o => !o.nota && ovl(r, o, 2) > 0) || tenuti.some(o => Math.hypot(o.cx - cx, o.cy - cy) < o.rad + rad - 1);
+    if (tocca) { m.getElement().classList.add('is-giu'); m._g.items.forEach(e => giu.push(e.id)); } else tenuti.push({ ...r, cx, cy, rad }); });
+  /* i puntini: i posti minori da lontano, più i timbri che non hanno trovato posto. Sono simboli della cartina messi per ultimi:
+     dove c'è un nome, un pin o un timbro il puntino non si disegna */
+  if (map.getLayer('poi-dots')) { const ids = [...new Set([...dotIds, ...giu])], k = ids.join(); if (k !== dotsK) { dotsK = k; map.setFilter('poi-dots', ['in', ['get', 'id'], ['literal', ids]]); } }
+  /* 5 · la cartina deve sapere dove stanno queste cose, per non scriverci sotto i suoi nomi */
+  const src = map.getSource('ingombri');
+  if (src) { const F = [], put = r => { const w = r.r - r.l, h = r.b - r.t, s = Math.max(8, Math.min(w, h)), nx = Math.max(1, Math.round(w / s)), ny = Math.max(1, Math.round(h / s));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const q = map.unproject([r.l + (i + .5) * w / nx - M.left, r.t + (j + .5) * h / ny - M.top]);
+        F.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [+q.lng.toFixed(5), +q.lat.toFixed(5)] }, properties: { s: +(Math.max(w / nx, h / ny) / 8).toFixed(2) } }); } };
+    [...fermi.filter(o => !o.nota), ...pieni, ...tenuti].forEach(put);
+    const k = JSON.stringify(F.map(f => [f.geometry.coordinates, f.properties.s])); if (k !== ingombriK) { ingombriK = k; src.setData({ type: 'FeatureCollection', features: F }); } }
+}
+const riordina = () => { try { ordina(); } catch (e) { console.warn('ordine della mappa:', e.message); } };
+const ordinaPoi = () => { cancelAnimationFrame(ordinaT); ordinaT = requestAnimationFrame(riordina); };
+/* dopo un ridisegno i pin entrano, crescono, si assestano e i caratteri finiscono di arrivare: si rimisura anche a cose ferme */
+let ordinaDopo = 0;
+const riordinaTutto = () => { riordina(); clearTimeout(ordinaDopo); ordinaDopo = setTimeout(ordinaPoi, 420); };
+map.on('moveend', ordinaPoi); map.on('resize', ordinaPoi);
+document.fonts?.ready?.then(ordinaPoi); document.fonts?.addEventListener?.('loadingdone', ordinaPoi);
+map.once('load', () => { setTimeout(ordinaPoi, 1500); setTimeout(ordinaPoi, 2800); });
+/* la vista di partenza su telefono: finché nessuno muove la mappa e non c'è una scheda aperta, il Friuli sta sopra i comandi in basso.
+   Alla partenza la striscia «da non perdere» non c'è ancora, quindi il margine si rimisura a ogni ridisegno */
+let padOra = pad0, casaK = '', mossa = false; map.on('movestart', e => { if (e.originalEvent) mossa = true; });
+const casa = () => { if (wide.matches || mossa || selected) return; const b = padSotto(), k = innerWidth + 'x' + innerHeight; if (Math.abs(b - padOra) <= 6 && k === casaK) return; padOra = b; casaK = k;
+  map.fitBounds([[12.3, 45.55], [13.95, 46.67]], { padding: { top: Math.round(($('count')?.getBoundingClientRect().bottom || 196) + 4), bottom: b, left: 10, right: 16 }, animate: false }); };
+/* la striscia in basso cambia altezza quando arrivano i caratteri o i foglietti, e il telefono cambia misura quando il browser
+   mostra o nasconde le sue barre: in tutti e due i casi il Friuli si rimette al suo posto (se nessuno ha ancora mosso la mappa) */
+if (window.ResizeObserver) new ResizeObserver(() => { casa(); ordinaPoi(); }).observe($('dock'));
+map.on('resize', casa);
 const zoomTag = () => { $('map').dataset.z = Math.floor(map.getZoom()); };
 map.on('zoom', zoomTag); zoomTag();
-map.on('styleimagemissing', e => { if (map.hasImage(e.id)) return; const im = PAT[e.id] ? pat(e.id) : MANO[e.id] ? mano(e.id) : null; if (im) map.addImage(e.id, im, { pixelRatio: 2 }); });
+/* v37: il puntino di un posto, un cerchietto di carta col bordo del colore del posto */
+const dotImg = col => { const S = 12, cv = document.createElement('canvas'); cv.width = cv.height = S * 2; const c = cv.getContext('2d'); c.scale(2, 2);
+  c.beginPath(); c.arc(S / 2, S / 2, 4, 0, 7); c.fillStyle = '#FBF8EE'; c.fill(); c.lineWidth = 1.9; try { c.strokeStyle = col; } catch (e) {} c.stroke();
+  return { width: S * 2, height: S * 2, data: new Uint8Array(c.getImageData(0, 0, S * 2, S * 2).data.buffer) }; };
+map.on('styleimagemissing', e => { if (map.hasImage(e.id)) return; const im = e.id.startsWith('dot-') ? dotImg(e.id.slice(4)) : PAT[e.id] ? pat(e.id) : MANO[e.id] ? mano(e.id) : null; if (im) map.addImage(e.id, im, { pixelRatio: 2 }); });
 /* i segni della cartina si caricano subito: il retino dei campi sta sul fondo, e un fondo non chiede da solo il disegno che gli manca */
 map.once('style.load', () => Object.keys(MANO).forEach(id => { if (map.hasImage(id)) return; const im = mano(id); if (im) map.addImage(id, im, { pixelRatio: 2 }); }));
-map.on('zoomend', () => { drawPins(visible()); drawMarks(); });
+map.on('zoomend', () => { drawPins(visible()); drawMarks(); riordinaTutto(); });
 map.once('load', () => { const a = document.querySelector('.maplibregl-ctrl-attrib'); a?.classList.remove('maplibregl-compact-show'); a?.removeAttribute('open'); });
 map.on('click', ev => { addMenu(false);
   if ($('place').classList.contains('is-on')) return;
@@ -976,7 +1113,7 @@ $('placeOk').onclick = () => {
 /* ---------- disegno ---------- */
 function render() {
   const v = visible();
-  drawPins(v); drawMarks(); drawPanel(); drawRail(); drawTabs();
+  drawPins(v); drawMarks(); drawPanel(); drawRail(); drawTabs(); casa(); riordinaTutto();   /* v37: in fondo, quando la striscia in basso ha preso il suo posto */
   /* i pin inventati non contano tra gli eventi né tra i live */
   const n = v.filter(e => isFinite(e.e) && !e.demo).length, live = v.filter(e => isLive(e) && !e.demo).length;
   $('count').innerHTML = only === 'poi' ? `${v.filter(isPlace).length} posti e leggende` : only === 'note' ? (k => k === 1 ? '1 nota' : k + ' note')(allMarks().filter(m => mscore(m) > GONE).length) : `${n ? n + (n === 1 ? ' evento' : ' eventi') : 'nessun evento'}${live ? ` · <span class="sf-dot" aria-hidden="true"></span> ${live} live` : ''}`;
@@ -1020,7 +1157,7 @@ const liveReady = location.protocol.startsWith('http') ? fetch('eventi.json', { 
   const go = () => { const e = byId(id); if (!e) return false; showDay(e); $('intro').hidden = true; ready.then(() => { if (!selected && !$('sheetWrap').firstElementChild) open(id); }); return true; };
   if (!go()) Promise.race([liveReady, new Promise(r => setTimeout(r, 6000))]).then(() => { if (!go()) toast('Questo evento non c’è più: forse è già finito.'); }); })();
 $('add').classList.add('is-hello'); setTimeout(() => $('add').classList.remove('is-hello'), 2600);
-map.once('load', () => { drawPins(visible()); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
+map.once('load', () => { casa(); drawPins(visible()); riordinaTutto(); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
 setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);
   if (selected && !byId(selected)) close(); else if (!document.activeElement?.matches?.('input,textarea')) render(); }, 30e3);
 if (DD && $('intro')) $('intro').querySelector('.intro-tag')?.insertAdjacentHTML('afterend', ill('linea', 'ill-linea'));

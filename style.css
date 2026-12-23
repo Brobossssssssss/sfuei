@@ -1729,3 +1729,33 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 @media (max-width:899px){.area-d{width:36px;height:36px}}
 #map[data-z="6"] .area-d,#map[data-z="7"] .area-d{width:30px;height:30px}
 /* ============ fine v35 · cartina illustrata e muro a puntini ============ */
+
+/* ============ v37 · ordine sulla mappa: capoluoghi grandi, niente sopra niente ============
+   I nomi dei quattro capoluoghi sono scritti in pagina (app.js, CAPO) e si spostano se un evento ci finisce sopra.
+   I timbri dei posti che non hanno spazio diventano puntini (.is-giu); l'hashtag di un pin sparisce se copre un altro evento (.no-h). */
+.capo{display:grid;justify-items:center;pointer-events:none;z-index:1!important;line-height:1}
+.capo.is-via{display:none}
+.capo-d{display:block;width:calc(var(--capo,24px)*1.45);height:auto;color:var(--ink,#151515);margin:0 0 1px}
+.capo.no-d .capo-d{display:none}
+.capo-n{display:block;white-space:nowrap;font-family:var(--font-block);font-weight:400;font-size:var(--capo,24px);line-height:.92;letter-spacing:.02em;color:var(--ink,#151515);
+  text-shadow:-2px 0 0 var(--paper),2px 0 0 var(--paper),0 -2px 0 var(--paper),0 2px 0 var(--paper),-1.5px -1.5px 0 var(--paper),1.5px -1.5px 0 var(--paper),-1.5px 1.5px 0 var(--paper),1.5px 1.5px 0 var(--paper),0 0 5px var(--paper)}
+.mk.is-giu{display:none}
+.mk.no-h .pin-h{display:none}
+.area.is-via{display:none!important}
+.area.no-d .area-d{visibility:hidden}
+/* ============ fine v37 ============ */
+
+/* telefoni bassi, o dentro il browser con le sue barre: i foglietti «da non perdere» si accorciano (restano titolo e ora) e la mappa riprende spazio */
+@media (max-width:899px) and (max-height:720px){
+  .rail .mini .sf-card__row .sf-cat,.rail .mini .addr,.rail .mini .mini-ph{display:none}
+  .rail .mini .sf-card__row:empty{display:none}
+  .rail{padding-top:10px;padding-bottom:6px}
+  .rail .mini h3{margin-top:2px}
+}
+@media (max-width:899px) and (max-height:720px){
+  .rail .mini .sf-card__row:not(:has(.sf-tag)){display:none}
+}
+/* schermi bassissimi: resta la mappa col pulsante attacca; gli eventi si leggono nella scheda «eventi» */
+@media (max-width:899px) and (max-height:560px){
+  #rail,.dock .scrib{display:none}
+}
