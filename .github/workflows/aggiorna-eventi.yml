@@ -3,8 +3,11 @@ name: Aggiorna eventi
 # Ogni mattina alle 6:07 ora italiana d'inverno (7:07 con l'ora legale) rilegge i calendari delle fonti e riscrive eventi.json.
 # Nessuna AI e nessuna chiave segreta: solo Node. Si può anche avviare a mano dalla scheda Actions.
 # Gli orari sono in UTC: con la chiave "timezone" il giro del 23/12/2026 non è mai partito.
+# GitHub fa partire i giri a orario quando ha posto: il 23/12/2026 quello delle 12:07 UTC è partito alle 18:56 UTC.
+# Per questo c'è un giro anche di notte: così almeno uno arriva entro la mattina.
 on:
   schedule:
+    - cron: '37 1 * * *'
     - cron: '7 5 * * *'
     # Ripasso a metà giornata: ogni tanto un sito rifiuta la lettura dai server di GitHub (risposta 403), e al secondo giro passa.
     - cron: '7 12 * * *'
