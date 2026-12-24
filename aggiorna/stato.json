@@ -1,5 +1,5 @@
 {
- "quando": "2026-12-24T12:17:58.219Z",
+ "quando": "2026-12-24T18:40:00.052Z",
  "fonti": {
   "pasolini": {
    "letti": 23,
@@ -18,7 +18,7 @@
   },
   "ortoteatro": {
    "letti": 72,
-   "entrati": 9,
+   "entrati": 12,
    "gia_a_mano": 24
   },
   "ert": {
@@ -33,7 +33,7 @@
   },
   "tfvg": {
    "letti": 638,
-   "entrati": 423,
+   "entrati": 419,
    "gia_a_mano": 24,
    "raccolta_del": "2026-12-23",
    "scartati": {
@@ -54,12 +54,12 @@
     "dura più di 45 giorni": 1,
     "data non letta": 1
    },
-   "gia_in_altra_fonte": 8
+   "gia_in_altra_fonte": 7
   }
  },
  "fallimenti": {},
- "totale": 478,
- "da_controllare": 28,
+ "totale": 477,
+ "da_controllare": 27,
  "categorie_non_previste": [
   "ortoteatro: Piancavallo"
  ]
