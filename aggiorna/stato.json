@@ -1,5 +1,5 @@
 {
- "quando": "2026-12-25T12:02:37.533Z",
+ "quando": "2026-12-25T18:40:03.517Z",
  "fonti": {
   "pasolini": {
    "letti": 23,
@@ -18,7 +18,7 @@
   },
   "ortoteatro": {
    "letti": 72,
-   "entrati": 12,
+   "entrati": 13,
    "gia_a_mano": 24
   },
   "ert": {
@@ -33,7 +33,7 @@
   },
   "tfvg": {
    "letti": 638,
-   "entrati": 396,
+   "entrati": 395,
    "gia_a_mano": 24,
    "raccolta_del": "2026-12-23",
    "scartati": {
