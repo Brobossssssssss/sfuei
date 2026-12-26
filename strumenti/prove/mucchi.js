@@ -8,7 +8,7 @@ const { chromium } = require('/opt/node22/lib/node_modules/playwright');
   console.log('conto:', (await p.locator('#count').innerText()).replace(/\s+/g, ' ').trim(), '· mucchi sulla mappa:', await p.locator('.mk .sf-cluster').count());
   await p.screenshot({ path: '/tmp/t/m39-mappa.png' });
   let trovato = false;
-  for (let giro = 0; giro < 5 && !trovato; giro++) { const cl = p.locator('.mk .sf-cluster'); const n = await cl.count(); if (!n) break;
+  for (let giro = 0; giro < 12 && !trovato; giro++) { const cl = p.locator('.mk .sf-cluster'); const n = await cl.count(); if (!n) break;
     // tocca il mucchio più grande rimasto in vista
     const nums = await cl.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { k: +(e.querySelector('b')?.textContent || 0), ok: r.top > 190 && r.bottom < 620 && r.left > 0 && r.right < 390 }; }));
     let i = -1, best = 0; nums.forEach((x, j) => { if (x.ok && x.k > best) { best = x.k; i = j; } }); if (i < 0) break;

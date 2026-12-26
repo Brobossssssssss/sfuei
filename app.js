@@ -556,9 +556,15 @@ function drawPins(list) {
       el.onclick = ev => { ev.stopPropagation();
         const b = new maplibregl.LngLatBounds(); g.items.forEach(x => b.extend(x.ll));
         /* v39 · eventi nello stesso identico punto (la stessa piazza, lo stesso teatro): avvicinarsi non li separa mai, quindi si apre il loro elenco */
+        mossa = true;   /* toccare un mucchio è muovere la mappa: da qui non si rimette più da sola su tutto il Friuli (succedeva aprendo l'elenco di un mucchio) */
         const a = map.project(b.getSouthWest()), c = map.project(b.getNorthEast()), daVicino = Math.hypot(a.x - c.x, a.y - c.y) * Math.pow(2, 14.5 - map.getZoom());
         if (!g.place && (daVicino < 34 || map.getZoom() > 13.5)) return openGroup(g.items);
-        map.getZoom() > 13.5 ? open(e.id) : map.fitBounds(b, { padding: 120, maxZoom: 14, animate: !calm.matches }); };
+        if (map.getZoom() > 13.5) return open(e.id);
+        /* il tocco su un mucchio deve sempre avvicinare. Nei giorni pieni i mucchi sono larghi, e l'inquadratura che li contiene tutti può
+           essere quella in cui si è già: allora ci si avvicina comunque di un livello abbondante, sul punto dove stanno in media i suoi eventi */
+        const cam = map.cameraForBounds(b, { padding: 120, maxZoom: 14 }), zOra = map.getZoom();
+        if (cam && cam.zoom >= zOra + .9) map.fitBounds(b, { padding: 120, maxZoom: 14, animate: !calm.matches });
+        else map.easeTo({ center: [g.items.reduce((n, x) => n + x.ll[0], 0) / g.items.length, g.items.reduce((n, x) => n + x.ll[1], 0) / g.items.length], zoom: Math.min(14, zOra + 1.3), animate: !calm.matches }); };
     } else {
       el.setAttribute('aria-label', (isFav(e.id) ? 'Tra i tuoi preferiti: ' : '') + e.t);
       el.innerHTML = pinHtml(e);
