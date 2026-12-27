@@ -12,6 +12,8 @@ node strumenti/prove/voti-segnala-foto.js     # voto a un posto, Segnala, foto s
 node strumenti/prove/giro-utente-nuovo.js     # da utente senza soprannome: attacca, il pin resta (chiusa la scheda, dopo l'aggiornamento, ricaricando), secondo telefono, Ci vado, messaggio, nota. PC=1 per lo schermo grande
 node strumenti/prove/mucchi.js                # da telefono tocca il mucchio più grande finché si apre l'elenco «N eventi qui»
 node strumenti/prove/accesso-google.js        # cloud.js e Google senza passare da Google: ritorno simulato con gettoni di ospiti, esiti di landed, secondo giro, annullato, logout
+node strumenti/prove/google-a-schermo.js      # v41 a schermo col cloud.js vero: «Entra con Google» in Profilo e modulo, ritorno con la bozza, Profilo da dentro (utente finto: il server rifiuta le foto, si prova il ripiego), Esci, invito a installare; PC=1
+node strumenti/prove/link-pin-persona.js      # il link #uuid di un pin di persona apre la sua scheda da un altro telefono
 node strumenti/prove/installabile.js          # app installabile: manifest secondo Chrome, service worker, pagina «Sei senza rete», SFInstall su Android, iPhone e dentro Instagram
 ```
 

@@ -1807,3 +1807,33 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root .gira b{display:block;font-family:var(--font-block);font-weight:400;font-size:26px;line-height:26px;letter-spacing:.02em;text-transform:lowercase}
 :root .gira span{display:block;margin-top:4px;font-family:var(--font-hand);font-weight:600;font-size:21px;line-height:22px}
 :root .gira .sf-btn{flex:0 1 auto;transform:rotate(.5deg)}
+/* ---------- v41 · entrare con Google, foto profilo, app sul telefono ---------- */
+:root .face{width:22px;height:22px;border-radius:999px;object-fit:cover;border:1.5px solid var(--ink);background:var(--field);vertical-align:-5px;margin-right:6px;flex:none}
+:root .face.is-big{width:64px;height:64px;border-width:2px;margin:0;box-shadow:3px 3px 0 0 var(--hot)}
+:root .face.is-none{display:inline-grid;place-items:center;font-size:30px;color:var(--ink)}
+:root .acc{margin:18px 0 6px;padding:14px 14px 16px;background:var(--field) var(--grain);border:2px solid var(--ink);box-shadow:5px 5px 0 0 var(--ink);color:var(--ink);display:grid;gap:12px}
+:root .acc__t{margin:0}
+:root .acc__t b{display:block;font-family:var(--font-block);font-weight:400;font-size:24px;line-height:25px;letter-spacing:.02em;text-transform:lowercase}
+:root .acc__t span{display:block;margin-top:4px;font-family:var(--font-body);font-size:15px;line-height:20px;overflow-wrap:anywhere}
+:root .acc__t small{display:block;margin-top:2px;font-family:var(--font-hand);font-weight:600;font-size:19px;line-height:20px}
+:root .acc__n{margin:0;color:var(--grey-ink)}
+:root .acc__chi{display:flex;align-items:center;gap:14px}
+:root .acc__foto{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+:root .acc .sf-btn:not(.sf-btn--primary){color:var(--ink)}
+:root .acc .sf-btn:not(.sf-btn--primary):not(.sf-btn--ghost){border-color:var(--ink)}
+:root .acc__out{justify-self:start;text-decoration:underline;text-underline-offset:3px;padding-left:0}
+:root .acc.is-busy{opacity:.6;pointer-events:none}
+:root .entra-box{padding:12px;background:var(--field);border:2px dashed var(--ink);color:var(--ink);display:grid;gap:10px;justify-items:start}
+:root .entra-box p{margin:0;font-family:var(--font-body);font-size:15px;line-height:20px}
+:root .gira.inst{box-shadow:5px 5px 0 0 var(--acid);transform:rotate(.4deg)}
+:root .inst__passi{flex:1 1 100%;margin:0;padding-left:22px;font-family:var(--font-body);font-size:15px;line-height:21px}
+:root .inst__nota{flex:1 1 100%;font-family:var(--font-body);font-size:15px;line-height:20px}
+:root .inst-hint{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 124px);z-index:8;display:flex;align-items:stretch;background:var(--field) var(--grain);border:2px solid var(--ink);box-shadow:4px 4px 0 0 var(--acid);color:var(--ink);transform:rotate(-.6deg)}
+:root .inst-hint button{background:none;border:0;color:inherit;cursor:pointer;font:inherit}
+:root .inst-hint__go{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;text-align:left}
+:root .inst-hint__go i{font-size:24px}
+:root .inst-hint__go b{display:block;font-family:var(--font-block);font-weight:400;font-size:20px;line-height:21px;letter-spacing:.02em;text-transform:lowercase}
+:root .inst-hint__go small{display:block;font-family:var(--font-hand);font-weight:600;font-size:19px;line-height:20px}
+:root .inst-hint__x{flex:none;width:46px;font-size:20px;border-left:2px dashed var(--ink)!important}
+:root .gira .inst__passi b,:root .gira .inst__nota b{display:inline;font-family:var(--font-body);font-weight:800;font-size:inherit;line-height:inherit;letter-spacing:0;text-transform:none}
+:root .inst__passi li+li{margin-top:4px}

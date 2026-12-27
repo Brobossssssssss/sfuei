@@ -235,6 +235,14 @@ const fakeN = e => !cloud && e.g > 0;   // presenze di esempio
 const es = e => fakeN(e) ? '<em class="es" title="Numero di esempio">es.</em>' : '';
 const notes = id => cloud ? (R.notes[id] || []) : (NOTES[id] || []).map(([u, t]) => ({ u, t, demo: true })).concat(myNotes[id] || []);
 const me = () => nick.trim() || 'tu';
+/* v41 · entrare con Google: c'è solo dove il sito lo offre. dentro() = questa persona è entrata (non è un ospite anonimo).
+   La foto profilo (myFace, un percorso nel deposito) la sceglie la persona: quella di Google non si usa mai */
+const conGoogle = () => !!(cloud && cloud.login && cloud.who);
+const dentro = () => { try { const w = conGoogle() && cloud.who(); return !!w && w.anon === false; } catch (err) { return false; } };
+let myFace = store.get('face', null);
+const face = (p, cls = '') => { const u = p && cloud && cloud.avatarUrl ? cloud.avatarUrl(p) : ''; return u ? `<img class="face ${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async">` : ''; };
+document.addEventListener('error', ev => { if (ev.target && ev.target.classList && ev.target.classList.contains('face')) ev.target.remove(); }, true);   /* una foto che non si carica sparisce, resta il soprannome */
+const entra = keep => { toast('Ti porto su Google…', 6000); Promise.resolve().then(() => cloud.login(keep)).catch(err => { console.warn(err); toast('Non riesco ad aprire Google: riprova tra poco.'); }); };
 
 /* ---------- bacheca condivisa ---------- */
 const fail = err => { console.warn(err); toast(err?.status === 422 || /anonymous/i.test(err?.message || '') ? 'Accesso non ancora attivo: riprova tra poco.' : 'Non riesco a salvare: controlla la connessione.'); return sync(); };
@@ -262,7 +270,7 @@ async function sync() {
   try {
     const [d, pv] = await Promise.all([cloud.pull(), cloud.placeVotes ? cloud.placeVotes().catch(() => null) : null]), uid = cloud.uid();
     R.pins = d.pins.map(r => ({ id: r.id, c: 'utenti', k: r.kind, user: r.profiles?.nick || 'qualcuno', mine: r.author === uid, t: r.title, s: +new Date(r.starts_at), e: +new Date(r.ends_at),
-      p: r.place || 'Punto sulla mappa', a: r.address || '', tag: r.kind === 'poi' ? 'Posto' : CATS[r.kind].n, ll: [r.lon, r.lat], d: r.descr || '', g: 0, h: r.tag || '', photo: r.photo || null, ...(r.photo && cloud.photoUrl ? { ph: cloud.photoUrl(r.photo) } : {}) }));
+      p: r.place || 'Punto sulla mappa', a: r.address || '', tag: r.kind === 'poi' ? 'Posto' : CATS[r.kind].n, ll: [r.lon, r.lat], d: r.descr || '', g: 0, h: r.tag || '', uf: r.profiles?.photo || null, photo: r.photo || null, ...(r.photo && cloud.photoUrl ? { ph: cloud.photoUrl(r.photo) } : {}) }));
     /* voti ai posti: il conto è di tutti, il mio voto arriva dal server */
     if (pv) { R.pv = {}; const my = {}; pv.forEach(v => { const o = (R.pv[v.place] ||= { up: 0, dn: 0 }); v.v > 0 ? o.up++ : o.dn++; if (v.who === uid) my[v.place] = v.v; });
       /* i voti dati prima che la mappa fosse condivisa salgono una volta sola */
@@ -270,10 +278,10 @@ async function sync() {
       pvotes = my; store.set('pvotes', pvotes); }
     R.go = {}; R.mine = new Set(); d.goings.forEach(g => { R.go[g.target] = (R.go[g.target] || 0) + 1; if (g.who === uid) R.mine.add(g.target); });
     going = [...R.mine]; store.set('going', going);
-    R.notes = {}; d.notes.forEach(n => (R.notes[n.target] ||= []).push({ u: n.profiles?.nick || 'qualcuno', t: n.body }));
+    R.notes = {}; d.notes.forEach(n => (R.notes[n.target] ||= []).push({ u: n.profiles?.nick || 'qualcuno', t: n.body, f: n.profiles?.photo || null }));
     R.still = {}; still = []; d.stills.forEach(x => { if (x.yes) R.still[x.pin] = (R.still[x.pin] || 0) + 1; if (x.yes && x.who === uid) still.push(x.pin); });
     R.marks = (d.marks || []).map(m => { const vs = (d.mark_votes || []).filter(v => v.mark === m.id);
-      return { id: m.id, t: m.body, ll: [m.lon, m.lat], u: m.profiles?.nick || 'qualcuno', mine: m.author === uid, at: +new Date(m.created_at), up: vs.filter(v => v.v > 0).length, dn: vs.filter(v => v.v < 0).length, my: vs.find(v => v.who === uid)?.v || 0 }; });
+      return { id: m.id, t: m.body, ll: [m.lon, m.lat], u: m.profiles?.nick || 'qualcuno', uf: m.profiles?.photo || null, mine: m.author === uid, at: +new Date(m.created_at), up: vs.filter(v => v.v > 0).length, dn: vs.filter(v => v.v < 0).length, my: vs.find(v => v.who === uid)?.v || 0 }; });
     drawMarks();
     R.ok = true; boardOk();
     if (selected && $('sayT') && !$('sayT').value && document.activeElement !== $('sayT') && byId(selected)) open(selected, false); else if (!selected || !byId(selected)) render();
@@ -794,7 +802,7 @@ function sheet(html, same = false) {
   el.addEventListener('touchend', ev => { if (y0 === null) return; const dy = ev.changedTouches[0].clientY - y0; y0 = null;
     if (dy < -50 && !full) set(true); else if (dy > 70 && el.scrollTop <= 0) full ? set(false) : close(); }, { passive: true });
 }
-let tt; function toast(t) { $('toast').textContent = t; $('toast').classList.add('is-on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('is-on'), 2800); }
+let tt; function toast(t, ms = 2800) { $('toast').textContent = t; $('toast').classList.add('is-on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('is-on'), ms); }
 function open(id, move = true) {
   const e = byId(id); if (!e) return;
   closeMark();
@@ -824,7 +832,7 @@ function open(id, move = true) {
       <button class="sf-btn" id="cpA"><i class="ti ti-copy" aria-hidden="true"></i>Copia indirizzo</button>
       <a class="sf-btn sf-btn--ghost" href="${osm(e)}" target="_blank" rel="noopener">Vedi su OpenStreetMap</a></div>
     ${nearBlock(e)}
-    <div class="src sf-meta"><i class="ti ti-${e.user ? 'user-circle' : 'building'}" aria-hidden="true" style="font-size:18px"></i>${e.user ? '@' + esc(e.mine ? me() : e.user) : e.c === 'poi' ? (e.srcs?.length ? `<span>Fonti: ${e.srcs.map(x => `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)}</a>`).join(' · ')}${e.web ? ` · <a href="${esc(e.web)}" target="_blank" rel="noopener">sito ufficiale</a>` : ''}<em class="ver v${e.v}">${e.v === 2 ? 'confermato da più fonti' : e.v === 1 ? V1(e.srcs) : 'posizione verificata, storia da completare'}</em></span>` : 'Posto consigliato') : `<span>Fonte: ${e.src1 ? `<a href="${esc(e.src1.u)}" target="_blank" rel="noopener">${esc(e.src1.n)}</a>` : e.own ? '' : `<a href="${SRC.u}" target="_blank" rel="noopener">${esc(SRC.n)}</a>`}${e.src2 ? `${e.src1 || !e.own ? ' · confermato da ' : ''}<a href="${esc(e.src2.u)}" target="_blank" rel="noopener">${esc(e.src2.n)}</a>` : ''}</span>`}</div>
+    <div class="src sf-meta">${(e.user && face(e.mine ? myFace || e.uf : e.uf)) || `<i class="ti ti-${e.user ? 'user-circle' : 'building'}" aria-hidden="true" style="font-size:18px"></i>`}${e.user ? '@' + esc(e.mine ? me() : e.user) : e.c === 'poi' ? (e.srcs?.length ? `<span>Fonti: ${e.srcs.map(x => `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)}</a>`).join(' · ')}${e.web ? ` · <a href="${esc(e.web)}" target="_blank" rel="noopener">sito ufficiale</a>` : ''}<em class="ver v${e.v}">${e.v === 2 ? 'confermato da più fonti' : e.v === 1 ? V1(e.srcs) : 'posizione verificata, storia da completare'}</em></span>` : 'Posto consigliato') : `<span>Fonte: ${e.src1 ? `<a href="${esc(e.src1.u)}" target="_blank" rel="noopener">${esc(e.src1.n)}</a>` : e.own ? '' : `<a href="${SRC.u}" target="_blank" rel="noopener">${esc(SRC.n)}</a>`}${e.src2 ? `${e.src1 || !e.own ? ' · confermato da ' : ''}<a href="${esc(e.src2.u)}" target="_blank" rel="noopener">${esc(e.src2.n)}</a>` : ''}</span>`}</div>
     ${isPlace(e) ? `<div class="pvote" id="pv"><b>Ci sei stato? Dagli un voto</b><div><button data-v="1" class="${pvotes[id] > 0 ? 'is-on' : ''}" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button><button data-v="-1" class="${pvotes[id] < 0 ? 'is-on' : ''}" aria-pressed="${pvotes[id] < 0}">Si può saltare</button></div>
       <small>${cloud && cloud.votePlace ? pvText(id) : pvotes[id] ? 'Voto salvato su questo dispositivo. Nella versione condivisa i voti di tutti si sommano.' : 'Nessuno ha ancora votato questo posto: il tuo sarebbe il primo voto.'}</small></div>` : ''}
     ${e.user && !e.mine ? `<div class="still"><p class="sf-small">È ancora così? ${cloud ? (R.still[id] || 0) : e.g + 2 + ok} ${(cloud ? (R.still[id] || 0) : 3) === 1 ? 'persona conferma' : 'persone confermano'}.${cloud ? '' : ' ' + ES('is-mini', 'numero di esempio')}</p><button class="sf-btn ${ok ? 'sf-btn--primary' : ''}" id="ok"><i class="ti ti-check" aria-hidden="true"></i>${ok ? 'Confermato' : 'C’è ancora'}</button><button class="sf-btn sf-btn--ghost" id="gone">Finito</button></div>` : ''}
@@ -832,7 +840,7 @@ function open(id, move = true) {
       <button class="sf-btn" id="share"><i class="ti ti-share-3" aria-hidden="true"></i>Invita</button><span style="flex:1"></span>
       ${e.mine ? `<button class="sf-btn sf-btn--ghost sf-btn--danger" id="del"><i class="ti ti-trash" aria-hidden="true"></i>Stacca</button>` : `<button class="sf-iconbtn" id="rep" aria-label="Segnala" style="color:var(--danger)"><i class="ti ti-flag" aria-hidden="true"></i></button>`}</div>
     <div class="wall"><h3 class="sf-headline">Bacheca</h3>
-      ${ns.length ? ns.map(n => `<div class="note"><b>@${esc(n.u)}</b>${n.demo ? ES('is-mini', 'messaggio di esempio') : ''}<p>${esc(n.t)}</p></div>`).join('') : `<p class="sf-small" style="color:var(--text-secondary);margin:0">Ancora nessun messaggio. Scrivi il primo.</p>`}
+      ${ns.length ? ns.map(n => `<div class="note"><b>${face(n.f)}@${esc(n.u)}</b>${n.demo ? ES('is-mini', 'messaggio di esempio') : ''}<p>${esc(n.t)}</p></div>`).join('') : `<p class="sf-small" style="color:var(--text-secondary);margin:0">Ancora nessun messaggio. Scrivi il primo.</p>`}
       <form class="say" id="say"><input class="sf-input" id="sayT" maxlength="120" placeholder="Scrivi sulla bacheca" aria-label="Scrivi sulla bacheca"><button class="sf-btn sf-btn--primary" aria-label="Attacca il messaggio"><i class="ti ti-send" aria-hidden="true"></i></button></form>
     </div>
     <div class="actbar">${isFinite(e.e) ? `<button class="sf-going ${on ? 'is-on' : ''}" id="go"><i class="ti ti-walk" aria-hidden="true"></i>${on ? 'Ci vai' : 'Ci vado'}${count(e) ? ` <b>${count(e)}</b>${es(e)}` : ''}</button>` : isPlace(e) && e.pk !== 'memoria' ? `<button class="sf-going ${pvotes[id] > 0 ? 'is-on' : ''}" id="pvq" aria-pressed="${pvotes[id] > 0}">${ART.voto}Vale la visita</button>` : ''}<a class="sf-btn sf-btn--primary" href="${gmaps(e)}" target="_blank" rel="noopener"><i class="ti ti-route" aria-hidden="true"></i>Portami lì</a></div>`, same);
@@ -864,7 +872,7 @@ function open(id, move = true) {
 
   $('say').onsubmit = ev => { ev.preventDefault(); const t = $('sayT').value.trim(); if (!t) return;
     if (needNick()) return;
-    if (cloud) { (R.notes[id] ||= []).push({ u: me(), t }); cloud.say(id, t).then(sync, fail); } else { (myNotes[id] ||= []).push({ u: me(), t }); store.set('notes', myNotes); }
+    if (cloud) { (R.notes[id] ||= []).push({ u: me(), t, f: myFace }); cloud.say(id, t).then(sync, fail); } else { (myNotes[id] ||= []).push({ u: me(), t }); store.set('notes', myNotes); }
     open(id, false); };
   line(e);
   if (move) focusOn(e);
@@ -973,6 +981,43 @@ const lunghiBlock = rows => { const tutti = lunghiOn || !!q.trim() || rows.lengt
 /* v40 · «Dagli utenti» senza niente: non è che mancano gli eventi, è che nessuno ha ancora attaccato. Lo si dice e si invita a farlo */
 const vuotoUtenti = (d, nxBtn) => { const g = when === 'now' ? 'adesso' : when === 0 ? 'oggi' : when === 1 ? 'domani' : when === 'later' ? 'i prossimi giorni' : GGL[d.getDay()] + ' ' + d.getDate();
   return `<div class="empty sf-body is-invito">${ill('gatto', 'ill-empty')}Nessuno ha ancora attaccato niente per ${g}. Fallo tu per primo: un ritrovo, una partita, una cosa che hai visto.</div><button class="sf-btn sf-btn--primary gonext" id="goAttacca"><i class="ti ti-pin" aria-hidden="true"></i>Attacca qualcosa</button>${nxBtn.replace('sf-btn--primary ', '')}`; };
+/* v41 · il riquadro dell'accesso nel Profilo. Da ospite: il pulsante e due righe su cosa arriva da Google.
+   Da dentro: chi sei (nome ed email li vede solo la persona), la foto profilo, e come uscire */
+const accBlock = () => { if (!conGoogle()) return ''; const w = cloud.who();
+  if (!w || w.anon) return `<div class="acc" id="acc"><p class="acc__t"><b>Vuoi metterci le foto?</b><span>Entra con Google: serve solo per quello, sui pin e sul tuo profilo. Pin e soprannome restano i tuoi.</span></p><button class="sf-btn sf-btn--primary" id="accIn" type="button"><i class="ti ti-login-2" aria-hidden="true"></i>Entra con Google</button><p class="sf-small acc__n">Da Google ci arrivano solo nome, email e immagine dell’account. Li vedi solo tu: agli altri resta il soprannome, e la foto profilo la scegli tu.</p></div>`;
+  const chi = [w.name, w.email].filter(Boolean).map(esc).join(' · ');
+  return `<div class="acc is-in" id="acc"><div class="acc__chi">${face(myFace, 'is-big') || '<span class="face is-big is-none" aria-hidden="true"><i class="ti ti-user"></i></span>'}<p class="acc__t"><b>Sei dentro con Google</b>${chi ? `<span>${chi}</span>` : ''}<small>Nome ed email li vedi solo tu.</small></p></div>
+      <div class="acc__foto"><label class="sf-btn ph-b"><i class="ti ti-camera" aria-hidden="true"></i>${myFace ? 'Cambia foto profilo' : 'Metti una foto profilo'}<input type="file" accept="image/*" id="avIn"></label>${myFace ? '<button class="sf-btn sf-btn--ghost" id="avX" type="button">Togli</button>' : ''}</div>
+      <p class="sf-small acc__n">La foto profilo si vede piccola accanto al tuo soprannome, a tutti.</p><button class="sf-btn sf-btn--ghost acc__out" id="accOut" type="button">Esci</button></div>`; };
+const avErr = err => { console.warn(err); if ($('acc')) $('acc').classList.remove('is-busy'); toast(err && err.code === 'no-profile' ? 'Prima scegli un soprannome, qui sopra.' : err && err.code === 'anon' ? 'Per la foto profilo entra con Google.' : 'Non sono riuscito a salvare la foto: riprova tra poco.', 4000); };
+const avFatto = (p, t) => { myFace = p || null; store.set('face', myFace); toast(t); sync(); if (view === 'me') drawPanel(); };
+const accWire = () => {
+  if ($('accIn')) $('accIn').onclick = () => entra({ vista: 'me' });
+  if ($('accOut')) $('accOut').onclick = () => { const b = $('accOut'); if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Sicuro? Tocca ancora per uscire'; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = 'Esci'; } }, 4000); return; }
+    cloud.logout().then(ok => { if (ok === false) return toast('Qui non sei entrato con Google.'); myFace = null; store.set('face', null); toast('Sei uscito. I tuoi pin restano sulla mappa: li ritrovi rientrando con Google.', 5000); sync(); render(); }, fail); };
+  /* la foto profilo: ritagliata quadrata al centro e ridotta a 256 px sul dispositivo, poi caricata */
+  if ($('avIn')) $('avIn').onchange = () => { const f = $('avIn').files && $('avIn').files[0]; if (!f) return; if (!/^image\//.test(f.type)) return toast('Scegli una foto.');
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { let d = null; try { const k = Math.min(im.naturalWidth, im.naturalHeight), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+        cv.getContext('2d').drawImage(im, (im.naturalWidth - k) / 2, (im.naturalHeight - k) / 2, k, k, 0, 0, 256, 256); d = cv.toDataURL('image/jpeg', 0.82); } catch (err) { d = null; }
+      URL.revokeObjectURL(u); if (!d) return toast('Non riesco a leggere questa foto.');
+      if ($('acc')) $('acc').classList.add('is-busy'); cloud.setAvatar(d).then(p => avFatto(p, 'Foto profilo messa.'), avErr); };
+    im.onerror = () => { URL.revokeObjectURL(u); toast('Non riesco a leggere questa foto.'); };
+    im.src = u; };
+  if ($('avX')) $('avX').onclick = () => { if ($('acc')) $('acc').classList.add('is-busy'); cloud.setAvatar(null).then(() => avFatto(null, 'Foto profilo tolta.'), avErr); };
+};
+/* v41 · mettere sfuei sul telefono: l'oggetto SFInstall lo dà il sito (installa.js). Qui solo le parole e il pulsante */
+const inst = window.SFInstall || null;
+const instStato = () => { try { if (!inst || inst.done()) return ''; return inst.can() ? 'ready' : inst.ios ? 'ios' : (inst.state ? inst.state() : ''); } catch (err) { return ''; } };
+const instBlock = () => { const st = instStato();
+  const come = st === 'ready' ? '<button class="sf-btn sf-btn--primary" id="instB" type="button"><i class="ti ti-download" aria-hidden="true"></i>Mettila sul telefono</button>'
+    : st === 'ios' ? '<ol class="inst__passi"><li>Tocca <b>Condividi</b>: il quadrato con la freccia in su. Se non lo vedi, sta dietro i tre puntini.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li></ol>'
+    : st === 'inapp' ? '<span class="inst__nota">Da qui dentro non si può. Apri sfuei nel browser (nel menu c’è «Apri nel browser») e riprova da lì.</span>'
+    : st === 'manual' ? '<span class="inst__nota">Apri il menu del browser e scegli «Installa app» oppure «Aggiungi a schermata Home».</span>' : '';
+  return come ? `<div class="gira inst" id="inst"><p><b>Metti sfuei sul telefono</b><span>Un’icona tra le tue app, e si apre a tutto schermo.</span></p>${come}</div>` : ''; };
+const instChiedi = () => { try { inst.ask().then(ok => { if (ok) toast('Fatto! La trovi tra le tue app.', 4000); if (view === 'me') drawPanel(); }, err => console.warn(err)); } catch (err) { console.warn(err); } };
+const instWire = () => { if ($('instB')) $('instB').onclick = instChiedi; };
+if (inst) addEventListener('sf-install', () => { if (view === 'me' && !document.activeElement?.matches?.('input,textarea')) drawPanel(); });
 function drawPanel() {
   const p = $('panel'), v = view === 'map' ? 'list' : view;
   p.classList.toggle('is-on', view !== 'map');
@@ -1014,15 +1059,17 @@ function drawPanel() {
     const fsub = (t, a, f) => a.length ? (F.kinds > 1 ? `<div class="group is-sub">${t} · ${a.length}</div>` : '') + a.map(f).join('') : '';
     p.innerHTML = `${ill('mandi', 'ill-me')}<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi, e il posto da cui parti.</p>
       <form class="nick" id="nickF"><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nick" maxlength="20" placeholder="Es. marta.ud" value="${esc(nick)}"></label><button class="sf-btn sf-btn--primary">Salva</button></form>
+      ${accBlock()}
       <div class="stats has-4"><div><b>${F.n}</b><span>preferiti</span></div><div><b>${pins.length}</b><span>pin attaccati</span></div><div><b>${going.length}</b><span>ci vado</span></div><div><b>${wrote}</b><span>messaggi</span></div></div>
       <div class="gira"><p><b>Fai girare sfuei</b><span>È la nostra mappa: più siamo, più si riempie.</span></p><button class="sf-btn sf-btn--primary" id="giraB" type="button"><i class="ti ti-share-3" aria-hidden="true"></i>Mandala a qualcuno</button></div>
+      ${instBlock()}
       <div class="group is-favs">${heart(true)}Preferiti · ${F.n}</div>
       ${F.n ? fsub('Eventi', F.ev, row) + fsub('Posti', F.pl, row) + fsub('Note', F.nt, mrow) + '<p class="sf-small fav-foot">Tocca una voce e ti porto lì sulla mappa. Gli eventi escono da soli quando finiscono.</p>'
         : `<div class="empty sf-body fav-empty">${heart(false)}Ancora nessun preferito. Apri un evento, un posto o una nota e tocca il cuore.</div>`}
       <div class="group">I tuoi pin · ${pins.length}</div>
       ${pins.length ? pins.map(row).join('') : `<div class="empty sf-body" style="margin-top:12px">Non hai ancora attaccato niente. Premi «Attacca» sulla mappa.</div>`}
       <p class="sf-small" style="color:var(--text-muted);margin-top:24px">${cloud ? 'Pin, messaggi, voti e soprannome li vede chi usa la mappa. Il posto da cui parti resta solo su questo dispositivo.' : 'In questo prototipo pin, messaggi e profilo restano solo su questo dispositivo.'}</p>`;
-    $('giraB').onclick = gira;
+    $('giraB').onclick = gira; accWire(); instWire();
     $('nickF').onsubmit = ev => { ev.preventDefault(); nick = $('nick').value.trim().replace(/^@/, '').slice(0, 24); store.set('nick', nick); toast(nick ? 'Mandi @' + nick + '!' : 'Soprannome tolto.'); if (cloud && nick) cloud.nick(nick).then(sync, fail); };
     p.querySelectorAll('[data-mark]').forEach(b => { b.onclick = () => { if (q.trim()) { q = ''; $('q').value = ''; } if (only && only !== 'note') setOnly(null); if (!wide.matches) setView('map'); openMark(b.dataset.mark); }; });
   }
@@ -1093,7 +1140,7 @@ function closeMark() { popId = null; if (pop) { const p = pop; pop = null; p.rem
 function markHtml(m) {
   const v = myVote(m), own = cloud ? m.mine : myMarks.some(x => x.id === m.id), fv = isFav(m.id, 1);
   return `<div class="pn l${mlevel(m)} ${m.demo ? 'is-demo' : ''}"><span class="pn-pin" aria-hidden="true"></span><button data-fav="1" class="pn-fav ${fv ? 'is-on' : ''} ${fv && favNew === 'n:' + m.id ? 'is-new' : ''}" aria-pressed="${fv}" aria-label="${fv ? 'Togli dai preferiti' : 'Metti nei preferiti'}">${heart(fv)}</button>${m.demo ? ES('is-card') : ''}<p class="pn-t">${esc(m.t)}</p>
-    <div class="pn-by">@${esc(own ? me() : m.u)} · ${ago(m.at)}${m.demo ? ' · nota inventata' : ''}</div>
+    <div class="pn-by">${face(own ? myFace || m.uf : m.uf)}@${esc(own ? me() : m.u)} · ${ago(m.at)}${m.demo ? ' · nota inventata' : ''}</div>
     <div class="pn-v">${own ? '' : `<button data-v="1" class="${v > 0 ? 'is-on' : ''}" aria-pressed="${v > 0}"><i class="ti ti-thumb-up" aria-hidden="true"></i>Utile <b>${ups(m)}</b></button>
       <button data-v="-1" class="${v < 0 ? 'is-on' : ''}" aria-pressed="${v < 0}"><i class="ti ti-thumb-down" aria-hidden="true"></i>Inutile <b>${dns(m)}</b></button>`}
       ${own ? `<span class="pn-s"><i class="ti ti-thumb-up" aria-hidden="true"></i>${ups(m)} · <i class="ti ti-thumb-down" aria-hidden="true"></i>${dns(m)}</span><button data-del="1"><i class="ti ti-trash" aria-hidden="true"></i>Stacca</button>` : ''}
@@ -1230,6 +1277,10 @@ $('placeOk').onclick = () => {
   draft.at = c; primaVista = null; placeN++;
   $('place').classList.remove('is-on', 'is-warn'); $('app').classList.remove('is-placing'); cercaPosto(false);
   if (mode === 'note') return markForm();
+  pinForm();
+};
+/* pre: i campi salvati prima di partire per Google ({ t, np, na, nh, nx, more }); il punto e le scelte stanno già in draft */
+function pinForm(pre) {
   const chips = Object.entries(CATS).filter(([k]) => k !== 'utenti');
   full = true;
   /* v40 · l'indirizzo si scrive da solo: subito «vicino a <comune>», poi la via se arriva. Chi scrive a mano vince sempre */
@@ -1250,7 +1301,7 @@ $('placeOk').onclick = () => {
       <div class="sf-field"><span>Quanto resta attaccato</span><div class="durs" id="nd">${DURS.map(([n, d]) => `<button type="button" data-d="${d}" class="${d === draft.dur ? 'is-on' : ''}">${n}</button>`).join('')}</div><span class="sf-help">Alla scadenza il pin si stacca da solo.</span></div>
       <label class="sf-field"><span>Hashtag</span><input class="sf-input" id="nh" maxlength="20" placeholder="Es. acustico" autocapitalize="none"></label>
       <label class="sf-field"><span>Dettagli</span><textarea class="sf-input" id="nx" maxlength="200" placeholder="Due righe in più"></textarea></label>
-      ${cloud && !cloud.addPhoto ? '' : `<div class="sf-field"><span>Foto</span><div class="phbox" id="phBox"></div><span class="sf-help">Si vede sul pin, in elenco e nella scheda${cloud ? ', a tutti' : ''}.</span></div>`}
+      ${cloud && !cloud.addPhoto ? '' : conGoogle() && !dentro() ? `<div class="sf-field"><span>Foto</span><div class="entra-box"><p>Per metterci una foto entra con Google. Ci vuole un attimo, e quello che hai scritto qui resta.</p><button class="sf-btn" type="button" id="phEntra"><i class="ti ti-login-2" aria-hidden="true"></i>Entra con Google</button></div></div>` : `<div class="sf-field"><span>Foto</span><div class="phbox" id="phBox"></div><span class="sf-help">Si vede sul pin, in elenco e nella scheda${cloud ? ', a tutti' : ''}.</span></div>`}
       <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-pin" aria-hidden="true"></i>Attacca sulla mappa</button>
     </details>
   </form>`);
@@ -1261,7 +1312,7 @@ $('placeOk').onclick = () => {
   const doveDraw = () => { const n = $('np').value.trim(), v = $('na').value.trim(); $('doveT').textContent = [n, v].filter(Boolean).join(' · ') || 'Punto sulla mappa'; };
   $('doveFix').onclick = () => { const on = $('doveIn').hidden; $('doveIn').hidden = !on; $('doveFix').setAttribute('aria-expanded', on); $('doveFix').textContent = on ? 'Fatto' : 'Correggi'; if (on) $('np').focus(); };
   $('np').oninput = doveDraw; $('na').oninput = () => { draft.viaMia = true; doveDraw(); }; doveDraw();
-  viaDi(at).then(v => { if (!v || draft.viaMia || !$('na') || draft.at.lng.toFixed(5) != at[0]) return; draft.via = v; $('na').value = v; $('naHelp').textContent = 'La via l’ho letta da OpenStreetMap: correggila se non è quella giusta.'; doveDraw(); });
+  if (!pre) viaDi(at).then(v => { if (!v || draft.viaMia || !$('na') || draft.at.lng.toFixed(5) != at[0]) return; draft.via = v; $('na').value = v; $('naHelp').textContent = 'La via l’ho letta da OpenStreetMap: correggila se non è quella giusta.'; doveDraw(); });
   $('nt').oninput = () => { $('nt').classList.remove('is-error'); $('ntErr').hidden = true; };
   /* foto: scattata o scelta, ridotta a 900 px sul dispositivo prima di salvarla */
   draft.ph = null;
@@ -1279,6 +1330,7 @@ $('placeOk').onclick = () => {
       im.onerror = () => { URL.revokeObjectURL(u); toast('Non riesco a leggere questa foto.'); };
       im.src = u; }; }); };
   phDraw();
+  if ($('phEntra')) $('phEntra').onclick = () => entra({ bozza: { cat: draft.cat, start: draft.start, dur: draft.dur, at: [draft.at.lng, draft.at.lat], t: $('nt').value, np: $('np').value, na: $('na').value, nh: $('nh').value, nx: $('nx').value, more: true } });
   $('x').onclick = close;
   $('f').onsubmit = ev => { ev.preventDefault(); if (needNick()) return;
     const t = $('nt').value.trim(); if (!t) { $('nt').classList.add('is-error'); $('ntErr').hidden = false; $('nt').focus(); return; }
@@ -1299,7 +1351,9 @@ $('placeOk').onclick = () => {
     if (!(e.s < range()[1] && e.e > range()[0])) { when = Math.min(6, Math.max(0, dayOff(e.s))); drawDays(); }
     open(e.id); toast('Attaccato! Si stacca ' + dayName(e.e).toLowerCase() + ' alle ' + hm(e.e) + '.');
   };
-};
+  if (pre) { const S = v => typeof v === 'string' ? v : ''; $('nt').value = S(pre.t).slice(0, 40); $('np').value = S(pre.np).slice(0, 60); $('nh').value = S(pre.nh).slice(0, 20); $('nx').value = S(pre.nx).slice(0, 200);
+    if (S(pre.na)) { $('na').value = S(pre.na).slice(0, 80); draft.viaMia = true; } if (pre.more) $('nmore').open = true; doveDraw(); }
+}
 
 /* ---------- disegno ---------- */
 function render() {
@@ -1355,7 +1409,44 @@ map.once('load', () => { casa(); drawPins(visible()); riordinaTutto(); if (!calm
 setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);
   if (selected && !byId(selected)) close(); else if (!document.activeElement?.matches?.('input,textarea')) render(); }, 30e3);
 if (DD && $('intro')) $('intro').querySelector('.intro-tag')?.insertAdjacentHTML('afterend', ill('linea', 'ill-linea'));
-if (cloud) { sync(); setInterval(sync, 20e3); addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); if (nick.trim()) cloud.nick(nick.trim()).catch(() => {}); }
+/* v41 · il soprannome si riscrive sul server solo se non si sta tornando da Google: entrando in un profilo che c'è già vale il suo */
+if (cloud) { sync(); setInterval(sync, 20e3); addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  if (nick.trim()) Promise.resolve(cloud.landed).then(r => { if (!r || r.how === 'cancelled' || r.how === 'failed') cloud.nick(nick.trim()).catch(() => {}); }, () => {}); }
+if (conGoogle()) {
+  /* riapre il modulo Attacca con quello che c'era scritto prima di partire */
+  const riapri = b => { try { const at = [+b.at[0], +b.at[1]]; if (!inTavola(at) || !CATS[b.cat] || b.cat === 'utenti') return;
+      mode = 'pin'; draft = { ...draft, cat: b.cat, start: STARTS[b.start] ? +b.start : 0, dur: DURS.some(x => x[1] === +b.dur) ? +b.dur : 3 * H, at: { lng: at[0], lat: at[1] } };
+      $('intro').hidden = true; if (view !== 'map' && !wide.matches) setView('map'); mossa = true; map.jumpTo({ center: at, zoom: Z_VIE }); pinForm(b); } catch (err) { console.warn(err); } };
+  /* vivo = la pagina è tornata dalla memoria del browser (indietro da Google): è ancora tutto sullo schermo, basta dirlo */
+  const atterra = (r, vivo) => { if (!r || r.how === 'wait') return;
+    const k = r.keep && typeof r.keep === 'object' ? r.keep : {}, poi = () => { if (vivo) return; if (k.bozza) riapri(k.bozza); else if (k.vista === 'me') { $('intro').hidden = true; setView('me'); } else if (view === 'me') drawPanel(); };
+    if (r.how === 'cancelled') { toast('Accesso con Google annullato.', 3500); return poi(); }
+    if (r.how === 'failed') { console.warn('accesso con Google:', r.error); toast('Non sono riuscito a entrare con Google. Riprova tra poco.', 4500); return poi(); }
+    if (r.how !== 'linked' && r.how !== 'entered') return;
+    const dopo = (pf, letto) => { if (pf && pf.nick) { nick = String(pf.nick).slice(0, 24); store.set('nick', nick); }
+      if (letto) { myFace = pf && pf.photo ? pf.photo : null; store.set('face', myFace); }
+      if (letto && !pf && nick.trim()) cloud.nick(nick.trim()).catch(() => {});   /* profilo Google nuovo: prende il soprannome che la persona aveva già */
+      toast((r.how === 'linked' ? 'Sei dentro con Google. Pin e soprannome sono rimasti i tuoi.' : pf && pf.nick ? 'Bentornato @' + nick + '!' : 'Sei dentro con Google.') + (r.other ? ' Quello che avevi attaccato da ospite resta sulla mappa, ma non è più tuo.' : ''), r.other ? 7000 : 4000);
+      sync(); poi(); };
+    cloud.profile().then(pf => dopo(pf, true), () => dopo(null, false)); };
+  /* se landed è ancora in attesa è un ritorno da Google: niente apertura animata sopra */
+  Promise.race([cloud.landed, Promise.resolve(0)]).then(v => { if (v === 0) $('intro').hidden = true; }, () => {});
+  Promise.resolve(cloud.landed).then(r => atterra(r, false), err => console.warn(err));
+  addEventListener('sf-landed', ev => atterra(ev.detail, true));
+  /* la foto profilo di chi è già dentro: si rilegge all'avvio, vale quella del server */
+  if (dentro()) cloud.profile().then(pf => { const p = pf && pf.photo ? pf.photo : null; if (p !== myFace) { myFace = p; store.set('face', p); if (view === 'me') drawPanel(); } }, () => {});
+}
+/* v41 · un invito piccolo, una volta sola, a mettere l'app sul telefono: solo su telefono, solo se si può fare, e mai sopra una scheda o una scelta in corso */
+if (inst && !wide.matches && !store.get('instDetto', false)) setTimeout(() => { const st = instStato();
+  if ((st !== 'ready' && st !== 'ios') || selected || sceglie() || $('sheetWrap').firstElementChild || !$('intro').hidden || view !== 'map') return;
+  store.set('instDetto', true);
+  const el = document.createElement('div'); el.className = 'inst-hint'; el.setAttribute('role', 'status');
+  el.innerHTML = '<button type="button" class="inst-hint__go"><i class="ti ti-download" aria-hidden="true"></i><span><b>Tienila a portata di mano</b><small>Metti sfuei sul telefono</small></span></button><button type="button" class="inst-hint__x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>';
+  const dove = document.querySelector('main'); dove.appendChild(el);
+  try { const c = $('cats').getBoundingClientRect(), m = dove.getBoundingClientRect(); if (c.height) el.style.top = Math.round(c.bottom - m.top + 8) + 'px'; } catch (err) { }   /* sotto le categorie: non le copre */
+  const via = () => el.remove(); el.querySelector('.inst-hint__x').onclick = via; setTimeout(via, 14000);
+  el.querySelector('.inst-hint__go').onclick = () => { via(); if (instStato() === 'ready') instChiedi(); else { setView('me'); setTimeout(() => $('inst') && $('inst').scrollIntoView({ block: 'center' }), 200); } };
+}, 25000);
 addEventListener('claude:export', e => e.detail.setRows('#panel', visible().map(x => ({ Evento: x.t, Categoria: CATS[x.c].n, Quando: span(x), Dove: x.p, Descrizione: x.d }))));
 /* ---------- v34: la testata si ritira. Scorrendo l'elenco restano logo, ricerca e giorni; categorie e schede scorrono via
    insieme alla lista (un px per ogni px scorso) e tornano appena si risale. Su telefono si ritira anche la barra in basso.
