@@ -10,6 +10,11 @@ node strumenti/prove/link-diretti.js          # link #id di eventi a mano e del 
 node strumenti/prove/attacca-modulo.js        # modulo Attacca con e senza "Altro, se vuoi"
 node strumenti/prove/voti-segnala-foto.js     # voto a un posto, Segnala, foto sul pin
 node strumenti/prove/giro-utente-nuovo.js     # da utente senza soprannome: attacca, il pin resta (chiusa la scheda, dopo l'aggiornamento, ricaricando), secondo telefono, Ci vado, messaggio, nota. PC=1 per lo schermo grande
+node strumenti/prove/mucchi.js                # da telefono tocca il mucchio più grande finché si apre l'elenco «N eventi qui»
+node strumenti/prove/accesso-google.js        # cloud.js e Google senza passare da Google: ritorno simulato con gettoni di ospiti, esiti di landed, secondo giro, annullato, logout
 ```
 
 Sono scritti per il container di lavoro: Chrome in /usr/bin/google-chrome, proxy da HTTPS_PROXY, icone Tabler servite da una copia locale in /tmp/t/tabler (da `npm pack @tabler/icons-webfont@3.19.0`). Altrove vanno adattate le prime righe.
+
+Le prove con SITO=http://localhost:8765/ girano sulla copia locale (`npx http-server -p 8765 -c-1 .` dalla radice del repo) ma scrivono sul Supabase vero.
+I profili di prova (soprannomi prova_…) dall'app non si possono cancellare: restano nella tabella profiles, li toglie solo chi gestisce il progetto.

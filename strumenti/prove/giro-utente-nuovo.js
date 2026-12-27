@@ -42,8 +42,9 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
     // 3 · il secondo telefono (senza soprannome) apre il pin e dice "Ci vado"
     await B.getByText(T).first().click(); await B.waitForTimeout(1500); await B.screenshot({ path: OUT + '6-scheda-B.png' });
     if (await B.isVisible('#go')) { await B.click('#go'); await B.waitForTimeout(700); ok(await B.isVisible('#nickQ'), 'Ci vado senza soprannome: compare la domanda, la scheda resta');
-      await B.fill('#nickQ', 'prova_due'); await B.click('.nick-ask button[type=submit]'); await B.waitForTimeout(3500);
-      const d2 = await B.evaluate(() => SFCloud.pull()), uB = await B.evaluate(() => SFCloud.uid()); ok(d2.goings.some(g => g.who === uB), '"Ci vado" arrivato sul server dopo il soprannome, senza toccare di nuovo'); await B.screenshot({ path: OUT + '7-civado-B.png' });
+      await B.fill('#nickQ', 'prova_due'); await B.click('.nick-ask button[type=submit]'); await B.waitForTimeout(2500);
+      let d2, uB; for (let i = 0; i < 6; i++) { d2 = await B.evaluate(() => SFCloud.pull()); uB = await B.evaluate(() => SFCloud.uid()); if (d2.goings.some(g => g.who === uB)) break; await B.waitForTimeout(1500); }
+      ok(d2.goings.some(g => g.who === uB), '"Ci vado" arrivato sul server dopo il soprannome, senza toccare di nuovo'); await B.screenshot({ path: OUT + '7-civado-B.png' });
       await B.fill('#sayT', 'giro di prova, ignorare'); await B.press('#sayT', 'Enter'); await B.waitForTimeout(2500);
       const d3 = await B.evaluate(() => SFCloud.pull()); ok(d3.notes.some(n => n.body === 'giro di prova, ignorare'), 'messaggio in bacheca arrivato');
     } else ok(false, 'nella scheda del pin non trovo "Ci vado"');
