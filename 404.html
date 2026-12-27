@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sfuei · la nostra mappa</title>
+<!-- sfuei ha cambiato casa: ora sta su https://sfuei.github.io/ . Questa pagina porta lì chi arriva da un link vecchio,
+     tenendo quello che c'era dopo l'indirizzo (?… e #…): i link agli eventi e ai pin continuano a funzionare. -->
+<link rel="canonical" href="https://sfuei.github.io/">
+<meta name="description" content="Concerti, sagre e posti del Friuli Venezia Giulia su una mappa, giorno per giorno.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sfuei">
+<meta property="og:title" content="sfuei · la nostra mappa">
+<meta property="og:description" content="Concerti, sagre e posti del Friuli Venezia Giulia su una mappa, giorno per giorno.">
+<meta property="og:url" content="https://sfuei.github.io/">
+<meta property="og:image" content="https://sfuei.github.io/img/anteprima.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+(function () {
+  var NUOVO = 'https://sfuei.github.io/';
+  // il pezzo di percorso dopo /sfuei/ (di solito niente), poi ?… e #… così come sono
+  var resto = location.pathname.replace(/^\/sfuei(\/|$)/i, '').replace(/^\/+/, '');
+  if (resto === 'index.html' || resto === '404.html') resto = '';
+  // chi aveva l'app vecchia aperta: via il suo service worker, non serve più
+  try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }); } catch (e) {}
+  location.replace(NUOVO + resto + location.search + location.hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://sfuei.github.io/"></noscript>
+<style>
+  html { background: #b8a9e0; color: #16130f; font: 18px/1.4 system-ui, sans-serif; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+  p { margin: 24px; padding: 20px 24px; background: #f5f1e8; border: 3px solid #16130f; box-shadow: 6px 6px 0 #16130f; max-width: 22em; }
+  a { color: inherit; font-weight: 700; }
+</style>
+</head>
+<body>
+<p>sfuei ha cambiato casa. Ti ci porto: <a href="https://sfuei.github.io/">sfuei.github.io</a></p>
+</body>
+</html>
