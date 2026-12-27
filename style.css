@@ -1837,3 +1837,61 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root .inst-hint__x{flex:none;width:46px;font-size:20px;border-left:2px dashed var(--ink)!important}
 :root .gira .inst__passi b,:root .gira .inst__nota b{display:inline;font-family:var(--font-body);font-weight:800;font-size:inherit;line-height:inherit;letter-spacing:0;text-transform:none}
 :root .inst__passi li+li{margin-top:4px}
+/* ---------- v43 · revisione di Roberto del 27/12 sera ---------- */
+/* PC: la colonna è muro fino ai bordi. Prima era un foglio staccato di 14 px dal bordo, e quella fascia restava senza retino;
+   via anche la puntina in cima e la piega in basso a destra, che copriva il contenuto (bocciate) */
+@media (min-width:900px){
+  :root:root #side{margin:0;height:100%}
+  :root:root #side::before,:root:root #side::after{display:none}
+}
+/* intestazioni delle sezioni: più aria sopra il titolo e tra titolo, riga di spiegazione e primo campo */
+:root:root .panel h2.sf-title{margin:16px 12px 18px 0}
+:root:root .panel h2.sf-title + .lead{margin:0 0 24px;font-size:15px;line-height:21px;color:var(--ink);opacity:.8;max-width:36em}
+:root:root .panel .phead{margin:8px 0 16px;gap:4px 14px}
+:root:root .panel .phead h2.sf-title{margin:0}
+:root .panel .nick{margin-bottom:6px}
+/* Profilo · i quattro numeri: cartoncini con la fascia del loro colore, il simbolo, il numero scritto a penna */
+:root .conti{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:26px 0 28px}
+:root .conti button{--k:var(--hot);position:relative;display:grid;justify-items:center;align-content:start;gap:0;min-width:0;padding:0 2px 9px;border:2px solid var(--ink);background:var(--field) var(--grain);color:var(--ink);box-shadow:3px 3px 0 0 var(--ink);cursor:pointer;font:inherit;text-align:center}
+:root .conti button:nth-child(1){transform:rotate(-1.6deg)}
+:root .conti button:nth-child(2){--k:var(--postit);transform:rotate(1.1deg)}
+:root .conti button:nth-child(3){--k:var(--acid);transform:rotate(-.8deg)}
+:root .conti button:nth-child(4){--k:var(--cat-incontri);transform:rotate(1.4deg);cursor:default}
+:root .conti i{display:grid;place-items:center;width:100%;height:30px;background:var(--k);border-bottom:2px solid var(--ink);font-size:19px}
+:root .conti b{display:block;margin-top:5px;font-family:var(--font-hand);font-weight:700;font-size:46px;line-height:40px;letter-spacing:0}
+:root .conti span{display:block;margin-top:1px;padding:0 2px;font-family:var(--font-block);font-size:14px;line-height:15px;letter-spacing:.02em;text-transform:lowercase;overflow-wrap:anywhere}
+/* prova B: una striscia sola, come uno scontrino, coi tondi colorati */
+:root .conti.is-b{gap:0;border:2px solid var(--ink);background:var(--field) var(--grain);box-shadow:4px 4px 0 0 var(--ink);transform:rotate(-.5deg)}
+:root .conti.is-b button{border:0;background:none;box-shadow:none;transform:none;padding:12px 2px 10px}
+:root .conti.is-b button+button{border-left:2px dashed var(--ink)}
+:root .conti.is-b i{width:32px;height:32px;border-radius:50%;border:2px solid var(--ink)}
+/* la spinta: il tondo rosa accanto alla legenda che ogni tanto si allunga in un invito */
+:root .spinta{position:absolute;z-index:3;display:inline-flex;align-items:center;justify-content:flex-end;height:var(--h,32px);min-width:var(--h,32px);max-width:var(--h,32px);padding:0;border:2px solid var(--ink);border-radius:999px;background:var(--hot);color:var(--ink);box-shadow:2px 2px 0 0 var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap;font-family:var(--font-block);font-size:15px;line-height:1;letter-spacing:.02em;text-transform:lowercase;transition:max-width .45s cubic-bezier(.3,1.25,.5,1),background-color .2s}
+:root .spinta::after{content:"";position:absolute;inset:-7px}
+:root .spinta i{flex:none;display:grid;place-items:center;width:calc(var(--h,32px) - 4px);font-size:17px}
+:root .spinta__t{flex:none;padding:0 1px 1px 13px;opacity:0;transition:opacity .2s}
+:root .spinta.is-on{max-width:270px;animation:spinta-ciao .75s .4s both}
+:root .spinta.is-on .spinta__t{opacity:1;transition-delay:.05s}
+:root .spinta[data-k="inst"]{background:var(--acid)}
+@keyframes spinta-ciao{0%,100%{rotate:0deg}22%{rotate:-4deg}50%{rotate:3deg}78%{rotate:-1.5deg}}
+:root .spinta-m{position:absolute;z-index:9;display:grid;gap:0;min-width:210px;background:var(--field) var(--grain);border:2px solid var(--ink);box-shadow:4px 4px 0 0 var(--hot);transform:rotate(-.6deg)}
+:root .spinta-m[hidden]{display:none}
+:root .spinta-m button{display:flex;align-items:center;gap:10px;padding:11px 14px;background:none;border:0;color:var(--ink);cursor:pointer;font-family:var(--font-block);font-size:17px;letter-spacing:.02em;text-transform:lowercase;text-align:left}
+:root .spinta-m button+button{border-top:2px dashed var(--ink)}
+:root .spinta-m i{font-size:20px}
+#app.is-placing #spinta,#app.is-placing #spintaM{visibility:hidden}
+.place.is-on~.spinta,.place.is-on~.spinta-m{display:none}
+:root .count{transition:opacity .2s}
+#app.spinta-on .count{opacity:0}
+:root:root:root #app.spinta-stretta #count::before{content:none}
+@media (max-width:899px){
+  :root .spinta{font-size:14px}
+  :root .spinta i{font-size:15px}
+}
+/* risposta al tocco: ogni comando si abbassa appena lo premi (translate a parte, così non tocca le inclinazioni) */
+:root{-webkit-tap-highlight-color:transparent}
+:root button,:root a,:root label.sf-btn,:root summary{touch-action:manipulation}
+:root :is(.sf-btn,.legbtn,.spinta,.attacca,.conti button,.days button,.sf-filters button,.tabs button,.durs button,.kinds button,.place-sug button,.gonext,.morepoi):active{translate:1px 2px;filter:brightness(.94)}
+/* apertura breve (chi torna): più svelta */
+:root:root .intro.is-short{--d-card:.28s;--d-let:.4s;--d-ipin:.66s;--d-wob:.8s;--d-mb:.7s;--d-wb:.8s;--d-tag:.92s;--d-lin:.98s;transition-duration:.3s}
+@media (prefers-reduced-motion:reduce){:root .spinta{transition:none}:root .spinta.is-on{animation:none}}

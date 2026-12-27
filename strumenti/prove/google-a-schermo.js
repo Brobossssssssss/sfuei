@@ -1,4 +1,4 @@
-// v41 a schermo con il cloud.js vero: pulsanti "Entra con Google", ritorno, riquadro del Profilo, foto, uscita, invito a installare.
+// v41-v43 a schermo con il cloud.js vero: pulsanti "Entra con Google", ritorno, riquadro del Profilo, foto, uscita, installazione, spinta.
 // Google non si attraversa: il ritorno si simula con gettoni veri di un ospite anonimo; "dentro" = la risposta di /auth/v1/user
 // viene ritoccata (is_anonymous false, nome ed email finti). Il server resta quello vero: a un finto "dentro" rifiuta le foto,
 // e così si prova anche cosa fa l'app quando una foto non passa. Pulisce i pin che attacca. PC=1 per lo schermo grande.
@@ -85,15 +85,23 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
     await p.click('#accOut'); await p.waitForTimeout(2500); const t5 = await toast();
     ok(/Sei uscito/.test(t5) && await p.evaluate(() => SFCloud.who()) === null, 'secondo tocco: uscito («' + t5.slice(0, 40) + '…»)'); ok(await p.isVisible('#accIn'), 'e torna «Entra con Google»');
     finto = false;
-    // 8 · invito a installare dopo 25 secondi sulla mappa (solo telefono, solo se il browser è pronto)
-    if (!PC) { await p.evaluate(() => localStorage.removeItem('sfuei.instDetto')).catch(() => {}); const chiavi = await p.evaluate(() => Object.keys(localStorage).filter(k => /inst/i.test(k)));
-      await p.addInitScript(() => { addEventListener('load', () => setTimeout(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => Promise.resolve(); e.userChoice = Promise.resolve({ outcome: 'dismissed' }); dispatchEvent(e); }, 1500)); });
-      await p.evaluate(ks => ks.forEach(k => localStorage.removeItem(k)), chiavi); await apri('?x=3', 5000); await intro(); await p.waitForTimeout(22500);
-      ok(await p.isVisible('.inst-hint'), 'dopo 25 secondi sulla mappa compare l\'invito piccolo'); await p.screenshot({ path: OUT + '6-invito.png' });
-      const r = await p.evaluate(() => { const h = document.querySelector('.inst-hint')?.getBoundingClientRect(), c = document.getElementById('cats')?.getBoundingClientRect(), a = document.getElementById('add')?.getBoundingClientRect(); return h && { h: [h.top, h.bottom], cats: c && c.bottom, add: a && a.top }; });
-      ok(r && (!r.cats || r.h[0] >= r.cats - 1) && (!r.add || r.h[1] <= r.add + 1), 'l\'invito non copre le categorie né il pulsante Attacca ' + JSON.stringify(r));
-      await p.click('.inst-hint__x'); await p.waitForTimeout(300); ok(!(await p.isVisible('.inst-hint')), 'si chiude con la x');
-      await apri('?x=4', 5000); await intro(); await p.waitForTimeout(22500); ok(!(await p.isVisible('.inst-hint')), 'ed esce una volta sola: alla visita dopo non torna'); }
+    // 8 · la spinta (v43): il tondo accanto alla legenda che ogni tanto si allunga in un invito; ha preso il posto dell'invito piccolo .inst-hint
+    await p.addInitScript(() => { addEventListener('load', () => setTimeout(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__chiesto = (window.__chiesto || 0) + 1; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); dispatchEvent(e); }, 1500)); });
+    await apri('?x=3', 5000); await intro(); await p.waitForTimeout(800);
+    const box = sel => p.evaluate(q => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width ? [r.left, r.top, r.right, r.bottom] : null; }, sel);
+    const tocca2 = (a, b) => !!a && !!b && a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
+    ok(await p.isVisible('#spinta') && !(await p.locator('.inst-hint').count()), 'sulla mappa c\'è il tondo della spinta accanto alla legenda');
+    ok(!tocca2(await box('#spinta'), await box('#leg')) && !tocca2(await box('#spinta'), await box('#add')), 'da ferma non copre la legenda né il pulsante Attacca');
+    await p.evaluate(() => window.__spinta.ferma()); await p.click('#spinta'); await p.waitForTimeout(400);
+    ok(await p.isVisible('#spintaM [data-k="gira"]') && await p.isVisible('#spintaM [data-k="inst"]'), 'toccata da ferma, col browser pronto a installare: apre le due scelte'); await p.screenshot({ path: OUT + '6-spinta-menu.png' });
+    await p.click('#spintaM [data-k="inst"]'); await p.waitForTimeout(700); ok(await p.evaluate(() => window.__chiesto === 1), '«' + (PC ? 'Installala' : 'Mettila sul telefono') + '» apre la finestra di installazione del browser');
+    await p.evaluate(() => window.__spinta.mostra('gira')); await p.waitForTimeout(900); const parla = (await p.locator('#spinta').innerText()).trim();
+    ok(/falla girare/i.test(parla), 'quando parla si allunga con l\'invito («' + parla + '»)'); await p.screenshot({ path: OUT + '7-spinta-parla.png' });
+    const sp = await box('#spinta'), ct = await box('#count'), sfuma = await p.evaluate(() => document.getElementById('app').classList.contains('spinta-on'));
+    ok(!tocca2(sp, await box('#leg')) && !tocca2(sp, await box('#add')) && sp[0] >= 0 && (!tocca2(sp, ct) || sfuma), 'allungata non copre legenda né Attacca, e il conto degli eventi le lascia il posto se serve ' + JSON.stringify({ spinta: sp && sp.map(Math.round), conto: ct && ct.map(Math.round), sfuma }));
+    await p.evaluate(() => { navigator.share = undefined; try { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } catch (e) {} });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {}); await p.click('#spinta'); await p.waitForTimeout(900); const t6 = await toast();
+    ok(t6.length > 3, 'toccata mentre parla fa girare sfuei (avviso: «' + t6 + '»)'); ok(!(await p.locator('#spinta.is-on').count()), 'e torna tonda');
   } catch (e) { ok(false, 'interrotta: ' + String(e).slice(0, 600)); await p.screenshot({ path: OUT + 'errore.png' }).catch(() => {}); }
   finally { finto = false;
     // pulizia: il pin di prova lo toglie chi l'ha attaccato; se la sessione non c'è più si rientra con i gettoni tenuti da parte

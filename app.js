@@ -204,7 +204,7 @@ const shareUrl = e => { let top = false; try { top = window.top === window.self;
    Il link esiste solo sul sito vero aperto a tutta pagina: nell'anteprima si copia il solo messaggio e lo si dice */
 const appUrl = () => { let top = false; try { top = window.top === window.self; } catch (err) {} return top && location.protocol.startsWith('http') ? location.origin + location.pathname : ''; };
 const PASSA = 'Mandi! Guarda sfuei, la nostra mappa del Friuli: concerti, sagre e posti da vedere, giorno per giorno. Puoi attaccarci anche le tue cose.';
-const gira = () => { const url = appUrl();
+const gira = () => { store.set('giraFatto', Date.now()); const url = appUrl();
   const copy = () => (navigator.clipboard?.writeText(url ? PASSA + '\n' + url : PASSA) ?? Promise.reject()).then(() => toast(url ? 'Messaggio copiato, con il link: incollalo dove vuoi.' : 'Messaggio copiato. Il link c’è solo sul sito vero, non in questa anteprima.'), () => toast('Copia non riuscita su questo dispositivo.'));
   if (url && navigator.share) navigator.share({ title: 'sfuei · la nostra mappa', text: PASSA, url }).catch(err => { if (err && err.name !== 'AbortError') copy(); }); else copy(); };
 const gmaps = e => 'https://www.google.com/maps/dir/?api=1&destination=' + e.ll[1] + ',' + e.ll[0];
@@ -656,7 +656,7 @@ function ordina() {
   eventi.forEach(m => { const h = m.getElement().querySelector('.pin-h'), r = rc(h); if (!r) return;
     if (fermi.some(o => o.o !== m && !o.nota && ovl(r, o, 1) > 0)) m.getElement().classList.add('no-h'); else fermi.push({ ...r, o: m }); });
   /* i comandi appoggiati sopra la mappa: un nome non ci deve finire sotto */
-  document.querySelectorAll('#count, #leg, #add, #add .attacca__pin, #rail, #addMenu:not([hidden]), .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, #side .top, #days, #cats, #side .tabs').forEach(x => { const r = rc(x); if (r && ovl(r, { l: M.left, t: M.top, r: M.right, b: M.bottom }) > 0) molli.push(r); });
+  document.querySelectorAll('#count, #leg, #spinta, #add, #add .attacca__pin, #rail, #addMenu:not([hidden]), .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, #side .top, #days, #cats, #side .tabs').forEach(x => { const r = rc(x); if (r && ovl(r, { l: M.left, t: M.top, r: M.right, b: M.bottom }) > 0) molli.push(r); });
   const tR = timbri.map(m => ({ m, r: rc(m.getElement().querySelector('.poi-art, .favp') || m.getElement()) })).filter(x => x.r);
   /* 2 · i capoluoghi */
   const px = capoPx(z), casette = z < 11.2, pieni = [];
@@ -1057,19 +1057,20 @@ function drawPanel() {
   } else {
     const pins = (cloud ? R.pins.filter(e => e.mine) : mine).filter(e => e.e > Date.now()), wrote = Object.values(myNotes).reduce((n, a) => n + a.length, 0), F = favList();
     const fsub = (t, a, f) => a.length ? (F.kinds > 1 ? `<div class="group is-sub">${t} · ${a.length}</div>` : '') + a.map(f).join('') : '';
-    p.innerHTML = `${ill('mandi', 'ill-me')}<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi, e il posto da cui parti.</p>
+    p.innerHTML = `<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi, e il posto da cui parti.</p>
       <form class="nick" id="nickF"><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nick" maxlength="20" placeholder="Es. marta.ud" value="${esc(nick)}"></label><button class="sf-btn sf-btn--primary">Salva</button></form>
       ${accBlock()}
-      <div class="stats has-4"><div><b>${F.n}</b><span>preferiti</span></div><div><b>${pins.length}</b><span>pin attaccati</span></div><div><b>${going.length}</b><span>ci vado</span></div><div><b>${wrote}</b><span>messaggi</span></div></div>
+      <div class="conti" id="conti">${[['fav', 'heart', F.n, 'preferiti'], ['pin', 'pinned', pins.length, 'pin'], ['go', 'walk', going.length, 'ci vado'], ['msg', 'message-circle', wrote, 'messaggi']].map(([k, ic, n, t]) => `<button type="button" data-k="${k}"${k === 'msg' ? ' tabindex="-1"' : ''}><i class="ti ti-${ic}" aria-hidden="true"></i><b>${n}</b><span>${t}</span></button>`).join('')}</div>
       <div class="gira"><p><b>Fai girare sfuei</b><span>È la nostra mappa: più siamo, più si riempie.</span></p><button class="sf-btn sf-btn--primary" id="giraB" type="button"><i class="ti ti-share-3" aria-hidden="true"></i>Mandala a qualcuno</button></div>
       ${instBlock()}
-      <div class="group is-favs">${heart(true)}Preferiti · ${F.n}</div>
+      <div class="group is-favs" id="gFav">${heart(true)}Preferiti · ${F.n}</div>
       ${F.n ? fsub('Eventi', F.ev, row) + fsub('Posti', F.pl, row) + fsub('Note', F.nt, mrow) + '<p class="sf-small fav-foot">Tocca una voce e ti porto lì sulla mappa. Gli eventi escono da soli quando finiscono.</p>'
         : `<div class="empty sf-body fav-empty">${heart(false)}Ancora nessun preferito. Apri un evento, un posto o una nota e tocca il cuore.</div>`}
-      <div class="group">I tuoi pin · ${pins.length}</div>
+      <div class="group" id="gPin">I tuoi pin · ${pins.length}</div>
       ${pins.length ? pins.map(row).join('') : `<div class="empty sf-body" style="margin-top:12px">Non hai ancora attaccato niente. Premi «Attacca» sulla mappa.</div>`}
       <p class="sf-small" style="color:var(--text-muted);margin-top:24px">${cloud ? 'Pin, messaggi, voti e soprannome li vede chi usa la mappa. Il posto da cui parti resta solo su questo dispositivo.' : 'In questo prototipo pin, messaggi e profilo restano solo su questo dispositivo.'}</p>`;
     $('giraB').onclick = gira; accWire(); instWire();
+    $('conti').onclick = ev => { const b = ev.target.closest('button'), k = b && b.dataset.k; if (k === 'go') setView('saved'); else if (k === 'fav' || k === 'pin') $(k === 'fav' ? 'gFav' : 'gPin').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); };   /* v43 · i numeri portano alle loro liste */
     $('nickF').onsubmit = ev => { ev.preventDefault(); nick = $('nick').value.trim().replace(/^@/, '').slice(0, 24); store.set('nick', nick); toast(nick ? 'Mandi @' + nick + '!' : 'Soprannome tolto.'); if (cloud && nick) cloud.nick(nick).then(sync, fail); };
     p.querySelectorAll('[data-mark]').forEach(b => { b.onclick = () => { if (q.trim()) { q = ''; $('q').value = ''; } if (only && only !== 'note') setOnly(null); if (!wide.matches) setView('map'); openMark(b.dataset.mark); }; });
   }
@@ -1366,9 +1367,11 @@ function render() {
 /* ---------- intro ---------- */
 {
   const el = $('intro'), seen = store.get('intro', false);
-  const out = () => { if (el.hidden) return; store.set('intro', true); el.classList.add('is-out'); setTimeout(() => { el.hidden = true; }, calm.matches ? 0 : 520); };
+  const out = () => { if (el.hidden) return; store.set('intro', true); el.classList.add('is-out'); setTimeout(() => { el.hidden = true; }, calm.matches ? 0 : el.classList.contains('is-short') ? 300 : 520); };
   if (boot.view || boot.q) el.hidden = true;           // ricaricata a caldo: niente intro
-  else if (seen) { el.classList.add('is-short'); setTimeout(out, calm.matches ? 900 : 2500); }
+  else if (seen && Date.now() - store.get('visto', 0) < 30 * 60000) el.hidden = true;   /* v43 · tornata da poco (dalla mappa di Google, da un messaggio): niente apertura */
+  else if (seen) { el.classList.add('is-short'); setTimeout(out, calm.matches ? 700 : 1750); }
+  { const visto = () => { if (!document.hidden) store.set('visto', Date.now()); }; visto(); setInterval(visto, 60000); document.addEventListener('visibilitychange', visto); addEventListener('pagehide', () => store.set('visto', Date.now())); }
   $('introGo').onclick = out;
   el.onclick = ev => { if (seen || ev.target === el) out(); };
   addEventListener('keydown', ev => { if (ev.key === 'Escape') out(); });
@@ -1436,17 +1439,42 @@ if (conGoogle()) {
   /* la foto profilo di chi è già dentro: si rilegge all'avvio, vale quella del server */
   if (dentro()) cloud.profile().then(pf => { const p = pf && pf.photo ? pf.photo : null; if (p !== myFace) { myFace = p; store.set('face', p); if (view === 'me') drawPanel(); } }, () => {});
 }
-/* v41 · un invito piccolo, una volta sola, a mettere l'app sul telefono: solo su telefono, solo se si può fare, e mai sopra una scheda o una scelta in corso */
-if (inst && !wide.matches && !store.get('instDetto', false)) setTimeout(() => { const st = instStato();
-  if ((st !== 'ready' && st !== 'ios') || selected || sceglie() || $('sheetWrap').firstElementChild || !$('intro').hidden || view !== 'map') return;
-  store.set('instDetto', true);
-  const el = document.createElement('div'); el.className = 'inst-hint'; el.setAttribute('role', 'status');
-  el.innerHTML = '<button type="button" class="inst-hint__go"><i class="ti ti-download" aria-hidden="true"></i><span><b>Tienila a portata di mano</b><small>Metti sfuei sul telefono</small></span></button><button type="button" class="inst-hint__x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>';
-  const dove = document.querySelector('main'); dove.appendChild(el);
-  try { const c = $('cats').getBoundingClientRect(), m = dove.getBoundingClientRect(); if (c.height) el.style.top = Math.round(c.bottom - m.top + 8) + 'px'; } catch (err) { }   /* sotto le categorie: non le copre */
-  const via = () => el.remove(); el.querySelector('.inst-hint__x').onclick = via; setTimeout(via, 14000);
-  el.querySelector('.inst-hint__go').onclick = () => { via(); if (instStato() === 'ready') instChiedi(); else { setView('me'); setTimeout(() => $('inst') && $('inst').scrollIntoView({ block: 'center' }), 200); } };
-}, 25000);
+/* v43 · la spinta. Accanto alla legenda un tondo rosa che ogni tanto si allunga in un invito: far girare sfuei, o metterla
+   sul telefono. Chiesta da Roberto il 27/12 («un elemento grafico vicino al rettangolo della legenda che ogni tanto dalla sua
+   forma si trasforma in un messaggio… e basta toccarci sopra»). Toccata mentre parla fa quello che dice; toccata da ferma fa
+   girare sfuei, o apre le due scelte se l'app si può anche installare. Non parla sopra una scheda, un modulo o l'apertura,
+   e dirada da sola: 9 secondi, poi 45, poi un minuto e mezzo, poi ogni due minuti e mezzo */
+{
+  const el = document.createElement('button'), menu = document.createElement('div'), leg = $('leg');
+  el.type = 'button'; el.id = 'spinta'; el.className = 'spinta'; el.innerHTML = '<span class="spinta__t"></span><i class="ti ti-share-3" aria-hidden="true"></i>';
+  menu.id = 'spintaM'; menu.className = 'spinta-m'; menu.hidden = true; leg.after(el, menu);
+  let stato = '', giro = 0, t1 = 0, t2 = 0;
+  const puoInst = () => { const st = instStato(); return st === 'ready' || (!wide.matches && (st === 'ios' || st === 'manual' || st === 'inapp')); };
+  const MSG = { gira: ['ti piace? falla girare', 'share-3', 'Fai girare sfuei: mandala a qualcuno'], inst: ['mettila sul telefono', 'download', 'Metti sfuei sul telefono'] };
+  const mostra = k => { stato = k; el.dataset.k = k; el.classList.toggle('is-on', !!k); const m = MSG[k || 'gira'];
+    el.querySelector('.spinta__t').textContent = k ? (k === 'inst' && wide.matches ? 'installala, è un attimo' : m[0]) : ''; el.querySelector('i').className = 'ti ti-' + m[1]; el.setAttribute('aria-label', m[2]);
+    /* allungandosi non copre il conto degli eventi: se ci arriva, il conto le lascia il posto finché parla */
+    const c = $('count'), cr = c && c.getBoundingClientRect(), lr = leg.getBoundingClientRect(); $('app').classList.toggle('spinta-on', !!k && !!cr && cr.width > 0 && cr.bottom > lr.top && cr.top < lr.bottom && cr.right > lr.left - 8 - Math.min(270, el.querySelector('.spinta__t').offsetWidth + el.querySelector('i').offsetWidth + 4) - 6); };
+  const posa = () => { if (!leg.offsetParent) return; const r = (leg.offsetParent.clientWidth - leg.offsetLeft + 8) + 'px'; el.style.top = leg.offsetTop + 'px'; el.style.right = r; el.style.setProperty('--h', leg.offsetHeight + 'px'); menu.style.top = (leg.offsetTop + leg.offsetHeight + 8) + 'px'; menu.style.right = r; 
+    /* finestra stretta: se il conto degli eventi arriva fin sotto il tondo, lascia giù «la nostra mappa» e torna corto */
+    const app = $('app'), c = $('count'); app.classList.remove('spinta-stretta'); const cr = c.getBoundingClientRect(), lr = leg.getBoundingClientRect();
+    app.classList.toggle('spinta-stretta', cr.width > 0 && cr.bottom > lr.top && cr.top < lr.bottom && cr.right > lr.left - 8 - lr.height - 8); };
+  const libero = () => (wide.matches || view === 'map') && !selected && !sceglie() && !$('sheetWrap').firstElementChild && $('intro').hidden && $('addMenu').hidden && menu.hidden && !document.hidden;
+  const tocca = k => { const dopo = Date.now() - store.get('giraFatto', 0) < 3 * 864e5; return k === 'inst' ? puoInst() : !dopo; };   /* chi l'ha appena fatta girare non viene richiamato per tre giorni */
+  const prossimo = ms => { clearTimeout(t1); t1 = setTimeout(() => { if (!libero()) return prossimo(8000);
+    const ord = giro % 2 ? ['inst', 'gira'] : ['gira', 'inst'], k = ord.find(tocca); giro++; if (!k) return prossimo(150000);
+    posa(); mostra(k); clearTimeout(t2); t2 = setTimeout(() => { mostra(''); prossimo(giro < 2 ? 45000 : giro < 4 ? 90000 : 150000); }, 7000); }, ms); };
+  const fai = k => { if (k === 'inst') { if (instStato() === 'ready') instChiedi(); else { setView('me'); setTimeout(() => $('inst') && $('inst').scrollIntoView({ block: 'center' }), 250); } } else gira(); };
+  el.onclick = ev => { ev.stopPropagation(); if (stato) { const k = stato; clearTimeout(t2); mostra(''); prossimo(90000); return fai(k); }
+    if (!puoInst()) return fai('gira');
+    menu.innerHTML = '<button type="button" data-k="gira"><i class="ti ti-share-3" aria-hidden="true"></i>Mandala a qualcuno</button><button type="button" data-k="inst"><i class="ti ti-download" aria-hidden="true"></i>' + (wide.matches ? 'Installala' : 'Mettila sul telefono') + '</button>';
+    posa(); menu.hidden = !menu.hidden; };
+  menu.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button'); if (!b) return; menu.hidden = true; fai(b.dataset.k); };
+  document.addEventListener('click', () => { menu.hidden = true; });
+  addEventListener('resize', posa); if (window.ResizeObserver) { const ro = new ResizeObserver(posa); ro.observe(leg); ro.observe($('count')); }
+  mostra(''); posa(); prossimo(store.get('intro', false) ? 9000 : 40000);   /* a chi apre sfuei per la prima volta si lascia il tempo di guardarla */
+  window.__spinta = { mostra: k => { posa(); mostra(k); }, prossimo, ferma: () => { clearTimeout(t1); clearTimeout(t2); } };   /* per le prove */
+}
 addEventListener('claude:export', e => e.detail.setRows('#panel', visible().map(x => ({ Evento: x.t, Categoria: CATS[x.c].n, Quando: span(x), Dove: x.p, Descrizione: x.d }))));
 /* ---------- v34: la testata si ritira. Scorrendo l'elenco restano logo, ricerca e giorni; categorie e schede scorrono via
    insieme alla lista (un px per ogni px scorso) e tornano appena si risale. Su telefono si ritira anche la barra in basso.
