@@ -1,6 +1,6 @@
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-const U = 'https://brobossssssssss.github.io/sfuei/';
+const U = 'https://sfuei.github.io/';
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } });
   const ids = JSON.parse(await (await (await b.newContext()).request.get(U + 'eventi.json')).text()).map(e => e.id);

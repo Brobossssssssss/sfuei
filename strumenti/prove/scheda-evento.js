@@ -1,7 +1,7 @@
 // Prova dell'app vera da utente: soprannome, "ci vado" e messaggio dalla scheda di un evento; un secondo telefono li vede.
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-const U = 'https://brobossssssssss.github.io/sfuei/', EV = 'e3';
+const U = 'https://sfuei.github.io/', EV = 'e3';
 const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } });
