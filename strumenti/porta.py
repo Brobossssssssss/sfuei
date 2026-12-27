@@ -71,7 +71,7 @@ html = once(r'<meta name="claude:search"[^>]*>\n?', f'''<meta name="description"
 # Anteprima del link (WhatsApp, Telegram…): se la grafica ha preparato l'immagine grande 1200x630 si usa quella.
 if (DST / 'img' / 'anteprima.jpg').is_file():
     html = once(r'<meta property="og:image" content="[^"]*">',
-                f'<meta property="og:image" content="{SITE}img/anteprima.jpg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">', html)
+                f'<meta property="og:image" content="{SITE}img/anteprima.jpg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:type" content="image/jpeg">\n<meta property="og:image:alt" content="sfuei, la nostra mappa: la cartina illustrata del Friuli Venezia Giulia con gli eventi del giorno">', html)
     html = once(r'<meta name="twitter:card" content="summary">', '<meta name="twitter:card" content="summary_large_image">', html)
 html = once(r'<script src="lib/maplibre-gl\.js"></script>',
             '<script src="installa.js"></script>\n<script src="config.js"></script>\n<script src="cloud.js"></script>\n<script src="lib/maplibre-gl.js"></script>\n<script src="live.js"></script>', html)
