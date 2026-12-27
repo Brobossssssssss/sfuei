@@ -14,7 +14,7 @@ from pathlib import Path
 
 SRC = Path(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/prototipo/')
 DST = Path(__file__).resolve().parent.parent
-SITE = 'https://brobossssssssss.github.io/sfuei/'
+SITE = 'https://sfuei.github.io/'
 FILES = ['app.js', 'style.css', 'data.js', 'licenze.txt']
 DIRS = ['font', 'lib', 'img', 'icon']          # copiate per intero, cancellazioni comprese
 TITLE = 'sfuei · la nostra mappa'

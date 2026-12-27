@@ -4,7 +4,7 @@ const { chromium } = require('/opt/node22/lib/node_modules/playwright');
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'it-IT', timezoneId: 'Europe/Rome' })).newPage(); const errs = [];
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)));
   await p.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ path: '/tmp/t/tabler/package/dist/' + r.request().url().split('/dist/')[1].split('?')[0] }));
-  await p.goto(process.env.SITO || 'https://brobossssssssss.github.io/sfuei/', { waitUntil: 'load' }); await p.waitForTimeout(6000); if (await p.isVisible('#introGo')) { await p.click('#introGo'); await p.waitForTimeout(1500); }
+  await p.goto(process.env.SITO || 'https://sfuei.github.io/', { waitUntil: 'load' }); await p.waitForTimeout(6000); if (await p.isVisible('#introGo')) { await p.click('#introGo'); await p.waitForTimeout(1500); }
   console.log('conto:', (await p.locator('#count').innerText()).replace(/\s+/g, ' ').trim(), '· mucchi sulla mappa:', await p.locator('.mk .sf-cluster').count());
   await p.screenshot({ path: '/tmp/t/m39-mappa.png' });
   let trovato = false;

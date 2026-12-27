@@ -4,7 +4,7 @@
 // e così si prova anche cosa fa l'app quando una foto non passa. Pulisce i pin che attacca. PC=1 per lo schermo grande.
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-const U = process.env.SITO || 'https://brobossssssssss.github.io/sfuei/';
+const U = process.env.SITO || 'https://sfuei.github.io/';
 const PC = !!process.env.PC, OUT = process.env.OUT || '/tmp/t/v41-';
 const VP = PC ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const T = 'PROVA TECNICA v41', FOTO = process.env.FOTO || __dirname + '/prova.jpg';
