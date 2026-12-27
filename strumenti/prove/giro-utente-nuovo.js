@@ -1,7 +1,7 @@
 // Giro completo da utente nuovo (nessun soprannome), telefono A e telefono B. Pulisce sempre.
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-const U = process.env.SITO || 'https://brobossssssssss.github.io/sfuei/';
+const U = process.env.SITO || 'https://sfuei.github.io/';
 const VP = process.env.PC ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const T = 'PROVA TECNICA giro', OUT = process.env.OUT || '/tmp/t/g';
 const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };

@@ -1,7 +1,7 @@
 // Prova da utente di "Attacca": un pin e una nota creati dalle schermate dell'app, visti da un secondo telefono, poi staccati.
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-const U = 'https://brobossssssssss.github.io/sfuei/';
+const U = 'https://sfuei.github.io/';
 const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } });

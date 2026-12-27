@@ -4,7 +4,7 @@
 // Scritto per il container di lavoro: Chrome di sistema, proxy da HTTPS_PROXY, icone Tabler da copia locale in /tmp/t/tabler.
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path');
-const U = process.argv[2] || 'https://brobossssssssss.github.io/sfuei/';
+const U = process.argv[2] || 'https://sfuei.github.io/';
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } });
   for (const [nome, opt] of [['telefono', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }], ['pc', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }]]) {
