@@ -1,5 +1,5 @@
 {
- "quando": "2026-12-27T07:44:05.286Z",
+ "quando": "2026-12-27T11:41:44.113Z",
  "fonti": {
   "pasolini": {
    "letti": 20,
@@ -13,13 +13,13 @@
   },
   "triestecultura": {
    "letti": 12,
-   "entrati": 4,
+   "entrati": 3,
    "gia_a_mano": 7
   },
   "ortoteatro": {
    "letti": 71,
    "entrati": 14,
-   "gia_a_mano": 23
+   "gia_a_mano": 22
   },
   "ert": {
    "letti": 126,
@@ -33,7 +33,7 @@
   },
   "tfvg": {
    "letti": 638,
-   "entrati": 356,
+   "entrati": 354,
    "gia_a_mano": 23,
    "raccolta_del": "2026-12-23",
    "scartati": {
@@ -47,7 +47,7 @@
    "letti": 34,
    "entrati": 3,
    "gia_a_mano": 0,
-   "schede_lette": 9,
+   "schede_lette": 0,
    "scartati": {
     "senza punto sulla mappa": 7,
     "luogo non preciso": 7,
@@ -58,7 +58,7 @@
   }
  },
  "fallimenti": {},
- "totale": 413,
+ "totale": 410,
  "da_controllare": 28,
  "categorie_non_previste": [
   "ortoteatro: Piancavallo"
