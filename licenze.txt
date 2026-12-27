@@ -22,6 +22,11 @@ tutti e due con licenza SIL Open Font License 1.1 (testo in fondo). I pochi segn
 I disegni della cartina (carta.js: casette, cime, segni delle terre, disegni delle zone) sono fatti a mano apposta per sfuei.
 Le linee della mappa sono quelle di OpenStreetMap ripassate con un tratto che trema: si spostano al più di uno o due pixel.
 
+La via di un pin attaccato da una persona (dalla v40, solo sul sito vero) viene chiesta a Nominatim, il servizio di ricerca di
+OpenStreetMap (https://nominatim.openstreetmap.org): dati © OpenStreetMap contributors, licenza ODbL 1.0
+(https://www.openstreetmap.org/copyright). Una richiesta sola per pin, quando il punto è scelto, secondo le regole d'uso
+https://operations.osmfoundation.org/policies/nominatim/ . Si spegne con window.SF_VIA = false.
+
 Il logotipo «Weaponized Boredom.» nella schermata di apertura è il marchio di chi ha fatto sfuei, usato col suo permesso:
 non fa parte del materiale libero.
 

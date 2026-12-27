@@ -1779,3 +1779,31 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 .mucchio .sf-title{margin:0 44px 4px 0}
 .mucchio .lead{margin:0 0 10px;color:var(--grey-ink,#5a5648)}
 :root:root .mucchio .row{background-color:#fff}
+/* ---------- v40 · scelta del posto, indirizzo del pin, «Dagli utenti» vuoto ---------- */
+:root .place-bar{row-gap:10px}
+:root .place-bar p{flex:1 1 100%}
+:root .place-bar #placeOk{flex:1 1 auto}
+:root .place-w{display:block;margin-top:3px;font-family:var(--font-hand);font-weight:700;font-size:21px;line-height:22px;color:var(--ink)}
+:root .place-w:empty{display:none}
+:root .place.is-warn .place-bar{border-color:var(--hot);box-shadow:4px 4px 0 0 var(--hot)}
+:root .place-sug{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto}
+:root .place-sug[hidden]{display:none}
+:root .place-sug button{display:inline-flex;align-items:baseline;gap:6px;min-height:40px;padding:6px 11px;background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 0 var(--ink);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:18px;text-align:left;cursor:pointer}
+:root .place-sug button b{font-family:var(--font-body);font-weight:800;font-size:15px;letter-spacing:0;text-transform:none}
+:root .place-sug button small{font-size:12px;font-weight:600;opacity:.7}
+:root .place-sug button:active{transform:translate(2px,2px);box-shadow:none}
+:root .place-sug .sf-small{color:var(--ink)}
+:root #app.is-placing .search .sf-input{box-shadow:3px 3px 0 0 var(--ink),0 0 0 4px var(--acid)}
+:root .dove{display:flex;align-items:center;gap:8px;margin:-6px 0 0;padding:6px 6px 6px 10px;background:var(--field);border:2px dashed var(--ink);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:19px}
+:root .dove i{flex:none;font-size:19px}
+:root .dove span{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+:root .dove-fix{flex:none;min-height:40px;padding:0 8px;background:none;border:0;color:var(--ink);font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+:root .dove-in{display:grid;gap:14px}
+:root .dove-in[hidden]{display:none}
+:root .empty.is-invito + .gonext{margin-top:14px}
+:root .gonext + .gonext{margin-top:10px}
+:root .gira{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 0 26px;padding:14px 14px 16px;background:var(--field) var(--grain);border:2px solid var(--ink);box-shadow:5px 5px 0 0 var(--hot);color:var(--ink);transform:rotate(-.5deg)}
+:root .gira p{flex:1 1 190px;margin:0}
+:root .gira b{display:block;font-family:var(--font-block);font-weight:400;font-size:26px;line-height:26px;letter-spacing:.02em;text-transform:lowercase}
+:root .gira span{display:block;margin-top:4px;font-family:var(--font-hand);font-weight:600;font-size:21px;line-height:22px}
+:root .gira .sf-btn{flex:0 1 auto;transform:rotate(.5deg)}

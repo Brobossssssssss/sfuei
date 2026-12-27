@@ -15,10 +15,12 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
     await p.goto(U, { waitUntil: 'load' }); await p.waitForTimeout(5000); if (await p.isVisible('#introGo')) { await p.click('#introGo'); await p.waitForTimeout(1500); } return p; };
   const toast = async p => (await p.locator('#toast').innerText().catch(() => '')).trim();
   const miei = p => p.locator('.mk .sf-pin.is-user').count();
+  const qui = async (p, campo) => { for (let i = 0; i < 4; i++) { await p.waitForTimeout(2300); if (await p.isVisible(campo)) return i; await p.click('#placeOk').catch(() => {}); await p.waitForTimeout(700); if (await p.isVisible(campo)) return i + 1; } return -1; };
   const A = await nuovo('A'); let B = null;
   try {
     // 1 · attacca un pin senza avere un soprannome
-    await A.click('#add'); await A.waitForTimeout(300); await A.click('#addMenu [data-m="pin"]'); await A.waitForTimeout(600); await A.click('#placeOk'); await A.waitForTimeout(700);
+    await A.click('#add'); await A.waitForTimeout(300); await A.click('#addMenu [data-m="pin"]'); const nq = await qui(A, '#nt'); ok(nq > 0, 'scelta del posto: modulo aperto dopo ' + nq + ' «Qui»');
+    await A.waitForTimeout(5500); const via = (await A.locator('#doveT').innerText().catch(() => '')).trim(); ok(via.length > 3, 'indirizzo scritto da solo nel modulo: «' + via + '»'); console.log('     via trovata da Nominatim:', /,/.test(via) && !/^vicino a/i.test(via));
     await A.fill('#nt', T); await A.click('#f button[type=submit]'); await A.waitForTimeout(900);
     ok(await A.isVisible('#nickQ'), 'senza soprannome: compare la domanda "Come ti chiami?"'); ok(await A.isVisible('#nt') && (await A.inputValue('#nt')) === T, 'il modulo scritto resta lì sotto, col titolo');
     await A.screenshot({ path: OUT + '1-domanda.png' });
@@ -33,6 +35,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
     await A.waitForTimeout(23000); ok(await miei(A) === 1, 'dopo 23 secondi (aggiornamento dal server): ancora lì');
     await A.reload({ waitUntil: 'load' }); await A.waitForTimeout(8000); if (await A.isVisible('#introGo')) await A.click('#introGo').catch(() => {}); await A.waitForTimeout(3500);
     await A.screenshot({ path: OUT + '4-ricaricata.png' }); ok(await miei(A) === 1, 'pagina ricaricata: ancora lì');
+    { const d0 = await A.evaluate(() => SFCloud.pull()), mio = d0.pins.find(x => x.title === 'PROVA TECNICA giro'); ok(!!mio && !!(mio.address || mio.place), 'sul server il pin ha posto e via: ' + JSON.stringify(mio && { place: mio.place, address: mio.address })); }
     // 2 · un secondo telefono lo vede
     B = await nuovo('B'); await B.waitForTimeout(2000);
     const dB = await B.evaluate(() => SFCloud.pull()); ok(dB.pins.some(x => x.title === 'PROVA TECNICA giro'), 'il secondo telefono riceve il pin dal server');
@@ -50,7 +53,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
     } else ok(false, 'nella scheda del pin non trovo "Ci vado"');
     // 4 · una nota da utente nuovo? A ha già il soprannome: la lascia e resta
     if (await A.isVisible('#x')) await A.click('#x');
-    await A.click('#add'); await A.waitForTimeout(300); await A.click('#addMenu [data-m="note"]'); await A.waitForTimeout(600); await A.click('#placeOk'); await A.waitForTimeout(700);
+    await A.click('#add'); await A.waitForTimeout(300); await A.click('#addMenu [data-m="note"]'); await qui(A, '#mt');
     await A.fill('#mt', 'giro di prova nota'); await A.click('#mf button[type=submit]'); await A.waitForTimeout(3000);
     const d4 = await A.evaluate(() => SFCloud.pull()), uA = await A.evaluate(() => SFCloud.uid()); ok(d4.marks.some(m => m.author === uA), 'nota arrivata sul server'); await A.screenshot({ path: OUT + '8-nota.png' });
   } catch (e) { ok(false, 'interrotta: ' + String(e).slice(0, 400)); await A.screenshot({ path: OUT + '-err.png' }).catch(() => {}); if (B) await B.screenshot({ path: OUT + '-errB.png' }).catch(() => {}); }

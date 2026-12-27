@@ -195,7 +195,18 @@ const roadKm = ll => dist(ll) * 1.3;
 const trip = e => { const k = roadKm(e.ll); if (k < 1.5) return 'circa ' + Math.max(2, Math.round(k * 12)) + ' min a piedi';
   const m = Math.round((k / (k > 25 ? 65 : 40)) * 60 / 5) * 5 || 5; return 'circa ' + (m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min') + ' in auto'; };
 /* il link alla scheda esiste solo sul sito vero, aperto a tutta pagina: dentro un riquadro (anteprima) l'indirizzo non si può passare */
-const shareUrl = e => { let top = false; try { top = window.top === window.self; } catch (err) {} return top && location.protocol.startsWith('http') && !e.user ? location.origin + location.pathname + '#' + encodeURIComponent(e.id) : ''; };
+/* v40 · anche un pin attaccato da una persona ha il suo indirizzo, purché stia sulla bacheca di tutti: lì il suo id lo dà il server.
+   Un pin che vive solo su questo dispositivo (prototipo, o i primi istanti prima che il server risponda) un link non ce l'ha */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const hasLink = e => !e.user || (!!cloud && UUID.test(e.id));
+const shareUrl = e => { let top = false; try { top = window.top === window.self; } catch (err) {} return top && location.protocol.startsWith('http') && hasLink(e) ? location.origin + location.pathname + '#' + encodeURIComponent(e.id) : ''; };
+/* v40 · far girare l'app: il messaggio già pronto e il link al sito, con la condivisione del telefono oppure copiato.
+   Il link esiste solo sul sito vero aperto a tutta pagina: nell'anteprima si copia il solo messaggio e lo si dice */
+const appUrl = () => { let top = false; try { top = window.top === window.self; } catch (err) {} return top && location.protocol.startsWith('http') ? location.origin + location.pathname : ''; };
+const PASSA = 'Mandi! Guarda sfuei, la nostra mappa del Friuli: concerti, sagre e posti da vedere, giorno per giorno. Puoi attaccarci anche le tue cose.';
+const gira = () => { const url = appUrl();
+  const copy = () => (navigator.clipboard?.writeText(url ? PASSA + '\n' + url : PASSA) ?? Promise.reject()).then(() => toast(url ? 'Messaggio copiato, con il link: incollalo dove vuoi.' : 'Messaggio copiato. Il link c’è solo sul sito vero, non in questa anteprima.'), () => toast('Copia non riuscita su questo dispositivo.'));
+  if (url && navigator.share) navigator.share({ title: 'sfuei · la nostra mappa', text: PASSA, url }).catch(err => { if (err && err.name !== 'AbortError') copy(); }); else copy(); };
 const gmaps = e => 'https://www.google.com/maps/dir/?api=1&destination=' + e.ll[1] + ',' + e.ll[0];
 const osm = e => 'https://www.openstreetmap.org/?mlat=' + e.ll[1] + '&mlon=' + e.ll[0] + '#map=17/' + e.ll[1] + '/' + e.ll[0];
 const PR = { f: ['gift', 'Gratis'], p: ['ticket', 'A pagamento'], s: ['ticket-off', 'Tutto esaurito'] };
@@ -245,8 +256,9 @@ const needNick = () => { if (!cloud || nick.trim()) return false; if ($('nickAsk
       /* requestSubmit manca nei Safari più vecchi: lì si preme il tasto d'invio del modulo */
       if (f) { if (f.requestSubmit) f.requestSubmit(); else (f.querySelector('[type="submit"]') || f.querySelector('button'))?.click(); } else if (b) b.click(); else sync(); }, fail); };
   setTimeout(() => $('nickQ')?.focus(), 50); return true; };
+let boardOk; const boardReady = new Promise(r => { boardOk = r; });   /* v40 · risolta alla prima lettura della bacheca, riuscita o no */
 async function sync() {
-  if (!cloud) return;
+  if (!cloud) return boardOk();
   try {
     const [d, pv] = await Promise.all([cloud.pull(), cloud.placeVotes ? cloud.placeVotes().catch(() => null) : null]), uid = cloud.uid();
     R.pins = d.pins.map(r => ({ id: r.id, c: 'utenti', k: r.kind, user: r.profiles?.nick || 'qualcuno', mine: r.author === uid, t: r.title, s: +new Date(r.starts_at), e: +new Date(r.ends_at),
@@ -263,9 +275,9 @@ async function sync() {
     R.marks = (d.marks || []).map(m => { const vs = (d.mark_votes || []).filter(v => v.mark === m.id);
       return { id: m.id, t: m.body, ll: [m.lon, m.lat], u: m.profiles?.nick || 'qualcuno', mine: m.author === uid, at: +new Date(m.created_at), up: vs.filter(v => v.v > 0).length, dn: vs.filter(v => v.v < 0).length, my: vs.find(v => v.who === uid)?.v || 0 }; });
     drawMarks();
-    R.ok = true;
+    R.ok = true; boardOk();
     if (selected && $('sayT') && !$('sayT').value && document.activeElement !== $('sayT') && byId(selected)) open(selected, false); else if (!selected || !byId(selected)) render();
-  } catch (err) { console.warn(err); }
+  } catch (err) { console.warn(err); boardOk(); }
 }
 
 /* ---------- filtri ---------- */
@@ -289,7 +301,7 @@ function drawCats() {
 }
 const setOnly = k => { only = k || null; kidsAll = true; kidsFree = false; kidsAge = null; cats = new Set(only ? [only] : ALLC); drawCats(); drawDays(); if (only && only !== 'note') closeMark(); render();
   if (only) $('cats').querySelector(`[data-c="${only}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); else $('cats').scrollLeft = 0;
-  if (only && only !== 'note' && !visible().length) { const nx = nextDay(); toast(`Niente in “${SPEC[only] ? SPEC[only].n : CATS[only].n}” ${when === 'now' ? 'adesso' : when === 'later' ? 'più avanti' : 'per questo giorno'}${nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : ': prova un altro giorno.'}`); } };
+  if (only && only !== 'note' && !visible().length) { const nx = nextDay(); if (only === 'utenti' && !nx) return; toast(`Niente in “${SPEC[only] ? SPEC[only].n : CATS[only].n}” ${when === 'now' ? 'adesso' : when === 'later' ? 'più avanti' : 'per questo giorno'}${nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : ': prova un altro giorno.'}`); } };
 const nextDay = () => { if (only === 'note' || only === 'poi' || q.trim() || kidsPage()) return null; const keep = when;
   for (const o of (typeof keep === 'number' ? [0, 1, 2, 3, 4, 5, 6].map(i => (keep + 1 + i) % 7) : [0, 1, 2, 3, 4, 5, 6])) { if (o === keep) continue; when = o; const hit = visible().some(e => isFinite(e.e) && !e.demo); if (hit) { when = keep; const d = new Date(); d.setDate(d.getDate() + o); return { o, n: o === 0 ? 'oggi' : o === 1 ? 'domani' : GGL[d.getDay()] + ' ' + d.getDate() }; } }
   if (keep !== 'later') { when = 'later'; const hit = visible().some(e => isFinite(e.e) && !e.demo); when = keep; if (hit) return { o: 'later', n: 'più avanti' }; }
@@ -298,7 +310,9 @@ const showCat = k => { if (!cats.has(k)) setOnly(null); };
 $('cats').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const k = b.dataset.c; setOnly(!k || only === k ? null : k); listTop(); };
 drawCats();
 $('q').value = q;
-$('q').oninput = () => { q = $('q').value; render(); listTop(); };
+/* v40 · mentre si sceglie il posto la ricerca cerca paesi e posti e sposta la mappa: gli eventi restano come sono */
+$('q').oninput = () => { if ($('place').classList.contains('is-on')) return doveCerca($('q').value); q = $('q').value; render(); listTop(); };
+$('q').addEventListener('keydown', ev => { if (ev.key === 'Enter' && $('place').classList.contains('is-on')) { ev.preventDefault(); doveInvio(); } });
 
 /* ---------- mappa ---------- */
 const base = new URL('.', location.href).href;
@@ -754,7 +768,7 @@ const hBase = () => location.pathname + location.search;
 const hUrl = id => id ? '#' + encodeURIComponent(id) : hBase();
 /* arrivando da un link la scheda deve trovare il suo foglietto sulla mappa: si va al giorno dell'evento */
 const showDay = e => { if (!isFinite(e.e) || visible().some(x => x.id === e.id)) return; const k = dayOff(Math.max(e.s, Date.now()) - 6 * H); when = k > 6 ? 'later' : Math.max(0, k); drawDays(); render(); };
-const linkId = () => { const e = selected && byId(selected); return e && !e.user ? e.id : null; };
+const linkId = () => { const e = selected && byId(selected); return e && hasLink(e) ? e.id : null; };
 function hOpen(id) {
   try { if (hBack) { hWant = { id }; return; }
     if (hOn) history.replaceState({ sf: 1 }, '', hUrl(id)); else { history.pushState({ sf: 1 }, '', hUrl(id)); hOn = true; } } catch (err) { /* cronologia non disponibile: l'app va lo stesso */ }
@@ -956,6 +970,9 @@ const block = (title, rows) => rows.length ? `<div class="group">${title} · ${r
 let lunghiOn = false, lunghiK = '';
 const lunghiBlock = rows => { const tutti = lunghiOn || !!q.trim() || rows.length <= 6;
   return `<div class="group is-lunghi">Aperti più giorni · ${rows.length}</div><p class="sf-small lunghi-lead">Presepi, mostre, mercatini: durano più giorni, vacci quando vuoi. In cima quelli che finiscono prima.</p>${(tutti ? rows : rows.slice(0, 4)).map(row).join('')}${tutti ? '' : `<button class="sf-btn morepoi" id="moreLunghi"><i class="ti ti-chevron-down" aria-hidden="true"></i>Mostra tutti i ${rows.length}</button>`}`; };
+/* v40 · «Dagli utenti» senza niente: non è che mancano gli eventi, è che nessuno ha ancora attaccato. Lo si dice e si invita a farlo */
+const vuotoUtenti = (d, nxBtn) => { const g = when === 'now' ? 'adesso' : when === 0 ? 'oggi' : when === 1 ? 'domani' : when === 'later' ? 'i prossimi giorni' : GGL[d.getDay()] + ' ' + d.getDate();
+  return `<div class="empty sf-body is-invito">${ill('gatto', 'ill-empty')}Nessuno ha ancora attaccato niente per ${g}. Fallo tu per primo: un ritrovo, una partita, una cosa che hai visto.</div><button class="sf-btn sf-btn--primary gonext" id="goAttacca"><i class="ti ti-pin" aria-hidden="true"></i>Attacca qualcosa</button>${nxBtn.replace('sf-btn--primary ', '')}`; };
 function drawPanel() {
   const p = $('panel'), v = view === 'map' ? 'list' : view;
   p.classList.toggle('is-on', view !== 'map');
@@ -973,15 +990,16 @@ function drawPanel() {
     const showFrom = only !== 'note' && (list.length > 0 || !!SPEC[only]), showTags = tags.length > 1 || (tags.length > 0 && q.trim()[0] === '#');
     const KP = kidsPage(), nFree = ev.filter(e => e.price && e.price[0] === 'f').length;
     const title = only === 'note' ? 'Note' : KP ? SPEC[only].n : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'later' ? 'Più avanti' : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
-    p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : KP && only === 'sagre' ? (nEv ? (nEv === 1 ? '1 sagra' : nEv + ' sagre') + ' in programma, da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' : 'Per ora non c’è nessuna sagra in programma.') : KP ? (nEv ? (nEv === 1 ? '1 cosa' : nEv + ' cose') + (kidsFree ? ' gratis' : '') + ' da fare con i bambini' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + ', da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' + (!kidsFree && nFree ? (nFree === 1 ? ' Una è gratis.' : ' ' + nFree + ' sono gratis.') : '') + ageNote() : 'Per ora non c’è niente' + (kidsFree ? ' di gratuito' : '') + ' in programma per i più piccoli' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + '.' + ageNote()) : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${KP && only === 'kids' ? agesRow() : ''}${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
+    p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : KP && only === 'sagre' ? (nEv ? (nEv === 1 ? '1 sagra' : nEv + ' sagre') + ' in programma, da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' : 'Per ora non c’è nessuna sagra in programma.') : KP ? (nEv ? (nEv === 1 ? '1 cosa' : nEv + ' cose') + (kidsFree ? ' gratis' : '') + ' da fare con i bambini' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + ', da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' + (!kidsFree && nFree ? (nFree === 1 ? ' Una è gratis.' : ' ' + nFree + ' sono gratis.') : '') + ageNote() : 'Per ora non c’è niente' + (kidsFree ? ' di gratuito' : '') + ' in programma per i più piccoli' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + '.' + ageNote()) : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : only === 'utenti' && !nEv && !fake.length ? 'Qui sta quello che attaccano le persone: ritrovi, partite, cose viste in giro.' + (nx ? (nx.o === 'later' ? ' Qualcosa c’è più avanti.' : ' Il primo è ' + nx.n + '.') : '') : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${KP && only === 'kids' ? agesRow() : ''}${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
       ${only === 'note' ? marksBlock() : ''}
       ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : KP ? byDay(ev, false) : when === 'later' && !q.trim() ? byDay(ev, !only) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e) && !(aParte && lungo(e)))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e) && !(aParte && lungo(e)))) + (aParte ? lunghiBlock(piuGiorni) : '')}${typeof when === 'number' && !only && !q.trim() ? recBlock(when) : ''}${block('Nei dintorni, entro 12 km', aro)}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
         : block(near ? 'Posti qui vicino' : 'Posti da vedere', near ? list.filter(e => !isFinite(e.e)).sort(byDist).slice(0, 5) : list.filter(e => !isFinite(e.e) && (!e.pk || e.r === 1)).slice(0, 5)) + (PLACES.length && !only ? `<button class="sf-btn morepoi" id="morePoi"><i class="ti ti-map-search" aria-hidden="true"></i>Tutti i ${PLACES.length} posti e le leggende</button>` : '')}
       ${only === 'poi' && !q.trim() && LORE.length ? `<div class="group is-lore">Si racconta in Friuli · ${LORE.length}</div><p class="sf-small lore-lead">Creature, fiabe, riti e storie che non stanno in un punto solo. Tocca un titolo per leggerla.</p>${loreBlock(LORE)}` : ''}
       ${only !== 'note' && loreHit(q).length ? `<div class="group is-lore">Si racconta in Friuli · ${loreHit(q).length}</div>${loreHit(q).map(loreCard).join('')}` : ''}
-      ${list.length || only === 'note' || loreHit(q).length ? '' : nx && !q.trim() ? ill('gatto', 'ill-empty') + nxBtn : `<div class="empty sf-body">${ill('gatto', 'ill-empty')}${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese. Puoi anche scrivere «stasera», «domani» o «gratis».` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
+      ${list.length || only === 'note' || loreHit(q).length ? '' : only === 'utenti' && !q.trim() ? vuotoUtenti(d, nxBtn) : nx && !q.trim() ? ill('gatto', 'ill-empty') + nxBtn : `<div class="empty sf-body">${ill('gatto', 'ill-empty')}${q.trim() ? `Niente che si chiami «${esc(q.trim())}». Controlla come l’hai scritto oppure cerca un paese. Puoi anche scrivere «stasera», «domani» o «gratis».` : ((ev.length ? '' : 'Per questo momento non ho eventi veri caricati. ') + 'Prova un altro giorno o un’altra categoria.')}</div>`}`;
     wireFrom();
     if ($('tools')) { $('tools').scrollLeft = toolsX; $('tools').onscroll = () => { toolsX = $('tools').scrollLeft; }; $('tools').addEventListener('wheel', ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && $('tools').scrollWidth > $('tools').clientWidth) { $('tools').scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false }); }
+    if ($('goAttacca')) $('goAttacca').onclick = () => startPlace('pin');
     if ($('goNext')) $('goNext').onclick = () => { when = $('goNext').dataset.o === 'later' ? 'later' : +$('goNext').dataset.o; drawDays(); render(); $('panel').scrollTop = 0; };
     if ($('tagsrow')) $('tagsrow').onclick = ev => { const b = ev.target.closest('button'); if (b) { byHash(b.dataset.h); render(); } };
     if ($('morePoi')) $('morePoi').onclick = () => { setOnly('poi'); $('panel').scrollTop = 0; };
@@ -997,12 +1015,14 @@ function drawPanel() {
     p.innerHTML = `${ill('mandi', 'ill-me')}<h2 class="sf-title">Profilo</h2><p class="sf-small lead">Il nome con cui firmi pin e messaggi, e il posto da cui parti.</p>
       <form class="nick" id="nickF"><label class="sf-field"><span>Soprannome</span><input class="sf-input" id="nick" maxlength="20" placeholder="Es. marta.ud" value="${esc(nick)}"></label><button class="sf-btn sf-btn--primary">Salva</button></form>
       <div class="stats has-4"><div><b>${F.n}</b><span>preferiti</span></div><div><b>${pins.length}</b><span>pin attaccati</span></div><div><b>${going.length}</b><span>ci vado</span></div><div><b>${wrote}</b><span>messaggi</span></div></div>
+      <div class="gira"><p><b>Fai girare sfuei</b><span>È la nostra mappa: più siamo, più si riempie.</span></p><button class="sf-btn sf-btn--primary" id="giraB" type="button"><i class="ti ti-share-3" aria-hidden="true"></i>Mandala a qualcuno</button></div>
       <div class="group is-favs">${heart(true)}Preferiti · ${F.n}</div>
       ${F.n ? fsub('Eventi', F.ev, row) + fsub('Posti', F.pl, row) + fsub('Note', F.nt, mrow) + '<p class="sf-small fav-foot">Tocca una voce e ti porto lì sulla mappa. Gli eventi escono da soli quando finiscono.</p>'
         : `<div class="empty sf-body fav-empty">${heart(false)}Ancora nessun preferito. Apri un evento, un posto o una nota e tocca il cuore.</div>`}
       <div class="group">I tuoi pin · ${pins.length}</div>
       ${pins.length ? pins.map(row).join('') : `<div class="empty sf-body" style="margin-top:12px">Non hai ancora attaccato niente. Premi «Attacca» sulla mappa.</div>`}
       <p class="sf-small" style="color:var(--text-muted);margin-top:24px">${cloud ? 'Pin, messaggi, voti e soprannome li vede chi usa la mappa. Il posto da cui parti resta solo su questo dispositivo.' : 'In questo prototipo pin, messaggi e profilo restano solo su questo dispositivo.'}</p>`;
+    $('giraB').onclick = gira;
     $('nickF').onsubmit = ev => { ev.preventDefault(); nick = $('nick').value.trim().replace(/^@/, '').slice(0, 24); store.set('nick', nick); toast(nick ? 'Mandi @' + nick + '!' : 'Soprannome tolto.'); if (cloud && nick) cloud.nick(nick).then(sync, fail); };
     p.querySelectorAll('[data-mark]').forEach(b => { b.onclick = () => { if (q.trim()) { q = ''; $('q').value = ''; } if (only && only !== 'note') setOnly(null); if (!wide.matches) setView('map'); openMark(b.dataset.mark); }; });
   }
@@ -1126,30 +1146,107 @@ function markForm() {
 const STARTS = [['Adesso', () => Date.now()], ['Tra 1 ora', () => Date.now() + H], ['Stasera 21:00', () => Math.max(day(0, 21), Date.now())], ['Domani 18:00', () => day(1, 18)]];
 const DURS = [['1 ora', H], ['3 ore', 3 * H], ['Fino a mezzanotte', -1], ['2 giorni', 48 * H]];
 const endOf = (s, d) => { if (d !== -1) return s + d; const m = new Date(s); m.setHours(23, 59, 0, 0); return Math.max(+m, s + H); };
-const placing = on => { const was = $('place').classList.contains('is-on'); if (on && !was) hOpen(null); else if (!on && was && !$('sheetWrap').firstElementChild) hClose();
+/* v40 · scegliere il posto. Prima si partiva da tutto il Friuli e «Qui» attaccava anche da lì: un pin finiva nei campi a 9 km da Udine.
+   Ora la mappa si avvicina da sola, la ricerca porta in un paese o in un posto, e da lontano non si attacca.
+   La cartina arriva a zoom 14,5: è lì che le vie si leggono. */
+const Z_QUI = 13, Z_VIE = 14.5, Z_PAESE = 13.6;
+const inTavola = ll => ll[0] > 12.3 && ll[0] < 14 && ll[1] > 45.5 && ll[1] < 46.7;   /* gli stessi limiti che controlla il server */
+/* «vicino a <comune>»: il comune col centro più vicino. Accanto a un posto che conosciamo (entro mezzo chilometro) vale il comune di quel posto:
+   il castello di Miramare è a Trieste anche se il centro di un altro comune è più vicino */
+const presso = ll => { let b = null, bd = 1e9; TW.forEach(t => { const d = dist([t[2], t[3]], ll); if (d < bd) { bd = d; b = t; } });
+  let pp = null, pd = 0.5; PLACES.forEach(p => { if (!p.p || p.p === p.t) return; const d = dist(p.ll, ll); if (d < pd) { pd = d; pp = p; } });
+  return pp && TW.some(t => t[0] === pp.p) ? 'vicino a ' + pp.p : b && bd < 25 ? 'vicino a ' + b[0] : ''; };
+const sceglie = () => $('place').classList.contains('is-on');
+{ const s = document.createElement('div'); s.className = 'place-sug'; s.id = 'placeS'; s.hidden = true; $('placeT').parentNode.appendChild(s); }
+const placeDove = () => { const el = $('placeW'); if (el) el.textContent = map.getZoom() < 10.5 ? '' : presso(map.getCenter().toArray()); };
+const placeSay = (t, warn) => { $('placeT').innerHTML = `<span>${esc(t)}</span><span class="place-w" id="placeW"></span>`; $('place').classList.toggle('is-warn', !!warn); placeDove(); };
+const placeBase = () => mode === 'note' ? 'Sposta la mappa finché il puntino è dove hai visto la cosa.' : 'Sposta la mappa finché il pin è sul posto giusto.';
+let sugT = 0, sugL = [], inVolo = 0, primaVista = null, placeN = 0;
+const sugOff = () => { clearTimeout(sugT); sugL = []; $('placeS').hidden = true; $('placeS').innerHTML = ''; };
+/* la casella di ricerca cambia mestiere finché si sceglie il posto, poi torna com'era */
+const cercaPosto = on => { $('q').value = on ? '' : q; $('q').placeholder = on ? 'Cerca paese o posto' : 'Cerca evento o paese'; $('q').setAttribute('aria-label', on ? 'Cerca un paese o un posto dove mettere il pin' : 'Cerca evento o paese'); sugOff(); };
+/* uno spostamento fatto dall'app: finché dura «Qui» aspetta, e da qui la mappa non si rimette più da sola su tutto il Friuli */
+const volo = (ll, z) => { mossa = true; inVolo = Date.now(); map.easeTo({ ...(ll ? { center: ll } : {}), zoom: z, duration: calm.matches ? 0 : 750 }); };
+map.on('moveend', () => { inVolo = 0; if (sceglie()) placeDove(); });
+const doveTrova = raw => { const k = wordsOf(raw).filter(w => !STOP.has(w)).join(' '); if (k.length < 2) return [];
+  const a = [], b = []; TKEY.forEach((x, i) => { if (x === k) a.unshift(i); else if (x.startsWith(k)) a.push(i); else if ((' ' + x).includes(' ' + k)) b.push(i); });
+  const paesi = a.concat(b).slice(0, 5).map(i => ({ n: TW[i][0], s: TW[i][1], ll: [TW[i][2], TW[i][3]], z: Z_PAESE, pieno: TKEY[i] === k }));
+  if (k.length < 3) return paesi;
+  const toks = k.split(' '), ha = t => { const v = nrm(t); return toks.every(w => v.includes(w)); }, visti = new Set(), posti = [];
+  PLACES.forEach(p => { if (posti.length < 3 && ha(p.t)) { visti.add(nrm(p.t)); posti.push({ n: p.t, s: p.p && p.p !== p.t ? p.p : '', ll: p.ll, z: Z_VIE }); } });
+  /* anche i posti dove c'è un evento vero: teatri, piazze, locali */
+  all().forEach(e => { if (posti.length < 5 && isFinite(e.e) && !e.user && e.p && !visti.has(nrm(e.p)) && ha(e.p)) { visti.add(nrm(e.p)); posti.push({ n: e.p, s: (presso(e.ll) || '').replace('vicino a ', ''), ll: e.ll, z: Z_VIE }); } });
+  return paesi.concat(posti).slice(0, 6); };
+const doveVai = h => { clearTimeout(sugT); volo(h.ll, h.z); placeSay(placeBase()); if (!wide.matches) $('q').blur(); };
+const doveCerca = raw => { clearTimeout(sugT); sugL = doveTrova(raw); const box = $('placeS'), vuoto = raw.trim().length < 2;
+  box.hidden = vuoto; box.innerHTML = vuoto ? '' : sugL.length ? sugL.map((h, i) => `<button type="button" data-i="${i}"><b>${esc(h.n)}</b>${h.s ? `<small>${esc(h.s)}</small>` : ''}</button>`).join('') : '<span class="sf-small">Non trovo un paese o un posto che si chiami così.</span>';
+  /* un nome scritto per intero, o che può essere uno solo, porta lì senza altri tocchi */
+  if (sugL.length && (sugL.length === 1 || sugL[0].pieno)) sugT = setTimeout(() => { if (sceglie()) doveVai(sugL[0]); }, 650); };
+const doveInvio = () => { if (sugL.length) doveVai(sugL[0]); };
+$('placeS').onclick = ev => { const b = ev.target.closest('button'); if (b && sugL[+b.dataset.i]) doveVai(sugL[+b.dataset.i]); };
+/* la posizione del telefono si usa solo se il permesso c'è già: qui non lo si chiede mai */
+const posOra = async () => { try { const p = await navigator.permissions.query({ name: 'geolocation' }); if (p.state !== 'granted') return null;
+    return await new Promise(r => navigator.geolocation.getCurrentPosition(x => r([x.coords.longitude, x.coords.latitude]), () => r(null), { timeout: 3000, maximumAge: 120000 })); } catch (err) { return null; } };
+/* entrando nella scelta: vicino si resta dove si è; a mezza distanza la persona ha già mirato e ci si avvicina sul centro;
+   da lontano il centro non dice niente, e si va dove sta la persona (se il telefono lo sa già) o da dove parte */
+const avvicina = async () => { const z = map.getZoom(), n = ++placeN; if (z >= 13.5) return;
+  primaVista = { c: map.getCenter().toArray(), z, mossa };
+  const vai = (ll, testo) => { if (n !== placeN || !sceglie()) return; volo(ll, Z_VIE); if (testo) placeSay(testo); };
+  if (z >= 10.5) return vai(null);
+  mossa = true; inVolo = Date.now();   /* mentre si aspetta la posizione «Qui» sta fermo: sta per arrivare lo spostamento */
+  const qui = await Promise.race([posOra(), new Promise(r => setTimeout(() => r(null), 1500))]), hn = homeName(), cerca = ' Sposta la mappa o cerca un paese ' + (wide.matches ? 'nella ricerca.' : 'qui sopra.');
+  if (qui && inTavola(qui)) return vai(qui, 'Ti ho portato dove sei adesso.' + cerca);
+  vai(origin(), 'Ti ho portato ' + (hn === 'la tua posizione' ? 'alla tua posizione' : hn.startsWith('vicino a ') ? hn : 'a ' + hn) + '.' + cerca); };
+const placing = on => { const was = sceglie(); if (on && !was) hOpen(null); else if (!on && was && !$('sheetWrap').firstElementChild) hClose();
   $('app').classList.toggle('is-placing', on); $('place').classList.toggle('is-on', on); $('place').classList.toggle('is-note', on && mode === 'note'); $('dock').hidden = on;
-  $('placeT').textContent = mode === 'note' ? 'Sposta la mappa finché il puntino è dove hai visto la cosa.' : 'Sposta la mappa finché il pin è sul posto giusto.'; };
+  placeSay(placeBase()); if (on !== was) cercaPosto(on);
+  /* scelta annullata: se la mappa l'avevamo avvicinata noi, torna dov'era */
+  if (!on) { placeN++; if (was && primaVista) { const v = primaVista; map.easeTo({ center: v.c, zoom: v.z, duration: calm.matches ? 0 : 500 }); mossa = v.mossa; } primaVista = null; } };
 const addMenu = on => { $('dock').classList.toggle('menu-open', on); $('addMenu').hidden = !on; $('add').setAttribute('aria-expanded', on); $('add').classList.toggle('is-open', on); };
-const startPlace = m => { mode = m; addMenu(false); closeMark(); selected = null; sheet(''); line(null); if (view !== 'map' && !wide.matches) setView('map'); render(); placing(true); };
+const startPlace = m => { mode = m; addMenu(false); closeMark(); selected = null; sheet(''); line(null); if (view !== 'map' && !wide.matches) setView('map'); render(); placing(true); avvicina(); };
 $('addMenu').onclick = ev => { const b = ev.target.closest('button'); if (b) startPlace(b.dataset.m); };
 $('add').onclick = ev => { ev.stopPropagation(); addMenu($('addMenu').hidden); };
 $('placeNo').onclick = () => placing(false);
+/* la via la dice Nominatim, il servizio gratuito di OpenStreetMap: una richiesta sola per pin, quando il punto è scelto, mai mentre si scrive.
+   Se non risponde entro 5 secondi il modulo va avanti lo stesso con «vicino a <comune>». Solo sul sito aperto a tutta pagina.
+   Regole d'uso: https://operations.osmfoundation.org/policies/nominatim/ (al massimo una richiesta al secondo, uso moderato, citare OpenStreetMap).
+   Si spegne mettendo window.SF_VIA = false (per esempio in config.js) */
+let viaAt = 0; const viaMem = new Map();
+const viaDi = async ll => { const k = ll[1].toFixed(4) + ',' + ll[0].toFixed(4); if (viaMem.has(k)) return viaMem.get(k);
+  let top = false; try { top = window.top === window.self; } catch (err) {}
+  if (window.SF_VIA === false || !top || !location.protocol.startsWith('http') || Date.now() - viaAt < 1500) return null; viaAt = Date.now();
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 5000);
+  try { const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&accept-language=it&lat=' + ll[1].toFixed(5) + '&lon=' + ll[0].toFixed(5), { signal: ac.signal });
+    if (!r.ok) return null; const j = await r.json(), a = j && j.address; if (!a || typeof a !== 'object') return null;
+    const S = v => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 56) : '', strada = S(a.road || a.pedestrian || a.square || a.footway || a.path || a.cycleway), paese = S(a.city || a.town || a.village || a.municipality || a.hamlet);
+    const v = strada ? strada + (paese ? ', ' + paese : '') : ''; if (v) viaMem.set(k, v); return v || null;
+  } catch (err) { return null; } finally { clearTimeout(t); } };
 $('placeOk').onclick = () => {
-  const r = map.getContainer().getBoundingClientRect();
-  draft.at = map.unproject([r.width / 2, r.height / 2]);
-  $('place').classList.remove('is-on'); $('app').classList.remove('is-placing');
+  if (inVolo && Date.now() - inVolo < 1600) return;   /* la mappa si sta ancora avvicinando */
+  const r = map.getContainer().getBoundingClientRect(), cosa = mode === 'note' ? 'puntino' : 'pin', c = map.unproject([r.width / 2, r.height / 2]);
+  /* da lontano non si attacca: si avvisa, ci si avvicina e serve un secondo «Qui» */
+  if (map.getZoom() < Z_QUI) { volo(null, Z_VIE); return placeSay('Da così lontano non capisco dove. Ti ho avvicinato: metti il ' + cosa + ' sul punto giusto e premi di nuovo Qui.', true); }
+  if (!inTavola([c.lng, c.lat])) return placeSay('Qui siamo fuori dal Friuli Venezia Giulia: riporta il ' + cosa + ' dentro la regione.', true);
+  draft.at = c; primaVista = null; placeN++;
+  $('place').classList.remove('is-on', 'is-warn'); $('app').classList.remove('is-placing'); cercaPosto(false);
   if (mode === 'note') return markForm();
   const chips = Object.entries(CATS).filter(([k]) => k !== 'utenti');
   full = true;
+  /* v40 · l'indirizzo si scrive da solo: subito «vicino a <comune>», poi la via se arriva. Chi scrive a mano vince sempre */
+  const at = [+draft.at.lng.toFixed(5), +draft.at.lat.toFixed(5)]; draft.via = presso(at); draft.viaMia = false;
   sheet(`<button class="sf-iconbtn sheet-x" id="x" aria-label="Chiudi"><i class="ti ti-x" aria-hidden="true"></i></button>
   <form class="sf-form" id="f" novalidate>
     <h2 class="sf-title">Attacca un pin</h2>
+    <div class="dove" id="dove"><i class="ti ti-map-pin" aria-hidden="true"></i><span id="doveT">${esc(draft.via)}</span><button type="button" class="dove-fix" id="doveFix" aria-expanded="false" aria-controls="doveIn">Correggi</button></div>
+    <div class="dove-in" id="doveIn" hidden>
+      <label class="sf-field"><span>Nome del posto, se ce l’ha</span><input class="sf-input" id="np" maxlength="60" placeholder="Es. Parco Moretti"></label>
+      <label class="sf-field"><span>Via</span><input class="sf-input" id="na" maxlength="80" placeholder="Es. via Mentana, Udine" value="${esc(draft.via)}"><span class="sf-help" id="naHelp">Il punto sulla mappa l’hai già scelto: qui scrivi come si chiama.</span></label>
+    </div>
     <label class="sf-field"><span>Cosa succede?</span><input class="sf-input" id="nt" maxlength="40" placeholder="Es. calcetto, ci manca uno"><span class="sf-err" id="ntErr" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i>Scrivi un titolo.</span></label>
     <div class="sf-field"><div class="sf-filters" id="nc" role="group" aria-label="Che cos’è">${chips.map(([k, c]) => `<button type="button" class="sf-chip c-${k} ${k === draft.cat ? 'is-on' : ''}" data-c="${k}">${csym(k)}${k === 'poi' ? 'Posto' : c.n}</button>`).join('')}</div></div>
     <div class="sf-field"><span>Quando?</span><div class="durs" id="ns">${STARTS.map(([n], i) => `<button type="button" data-i="${i}" class="${i === draft.start ? 'is-on' : ''}">${n}</button>`).join('')}</div></div>
     <button class="sf-btn sf-btn--primary sf-btn--block" type="submit"><i class="ti ti-pin" aria-hidden="true"></i>Attacca sulla mappa</button>
-    <details class="more" id="nmore"><summary><i class="ti ti-plus" aria-hidden="true"></i><span>Altro, se vuoi: via, durata, hashtag${cloud && !cloud.addPhoto ? '' : ', foto'}</span><small id="nsum"></small></summary>
-      <label class="sf-field"><span>Dove: posto e via</span><input class="sf-input" id="np" maxlength="60" placeholder="Es. Parco Moretti, via Mentana"><span class="sf-help">Il punto sulla mappa l’hai già scelto.</span></label>
+    <details class="more" id="nmore"><summary><i class="ti ti-plus" aria-hidden="true"></i><span>Altro, se vuoi: durata, hashtag${cloud && !cloud.addPhoto ? '' : ', foto'}</span><small id="nsum"></small></summary>
       <div class="sf-field"><span>Quanto resta attaccato</span><div class="durs" id="nd">${DURS.map(([n, d]) => `<button type="button" data-d="${d}" class="${d === draft.dur ? 'is-on' : ''}">${n}</button>`).join('')}</div><span class="sf-help">Alla scadenza il pin si stacca da solo.</span></div>
       <label class="sf-field"><span>Hashtag</span><input class="sf-input" id="nh" maxlength="20" placeholder="Es. acustico" autocapitalize="none"></label>
       <label class="sf-field"><span>Dettagli</span><textarea class="sf-input" id="nx" maxlength="200" placeholder="Due righe in più"></textarea></label>
@@ -1161,6 +1258,10 @@ $('placeOk').onclick = () => {
   pick('nc', 'cat', b => b.dataset.c); pick('ns', 'start', b => +b.dataset.i); pick('nd', 'dur', b => +b.dataset.d);
   const sum = () => { $('nsum').textContent = 'Così com’è resta attaccato ' + (DURS.find(x => x[1] === draft.dur) || DURS[1])[0].toLowerCase() + '.'; }; sum(); $('nd').addEventListener('click', sum);
   setTimeout(() => $('nt')?.focus({ preventScroll: true }), 60);
+  const doveDraw = () => { const n = $('np').value.trim(), v = $('na').value.trim(); $('doveT').textContent = [n, v].filter(Boolean).join(' · ') || 'Punto sulla mappa'; };
+  $('doveFix').onclick = () => { const on = $('doveIn').hidden; $('doveIn').hidden = !on; $('doveFix').setAttribute('aria-expanded', on); $('doveFix').textContent = on ? 'Fatto' : 'Correggi'; if (on) $('np').focus(); };
+  $('np').oninput = doveDraw; $('na').oninput = () => { draft.viaMia = true; doveDraw(); }; doveDraw();
+  viaDi(at).then(v => { if (!v || draft.viaMia || !$('na') || draft.at.lng.toFixed(5) != at[0]) return; draft.via = v; $('na').value = v; $('naHelp').textContent = 'La via l’ho letta da OpenStreetMap: correggila se non è quella giusta.'; doveDraw(); });
   $('nt').oninput = () => { $('nt').classList.remove('is-error'); $('ntErr').hidden = true; };
   /* foto: scattata o scelta, ridotta a 900 px sul dispositivo prima di salvarla */
   draft.ph = null;
@@ -1182,10 +1283,11 @@ $('placeOk').onclick = () => {
   $('f').onsubmit = ev => { ev.preventDefault(); if (needNick()) return;
     const t = $('nt').value.trim(); if (!t) { $('nt').classList.add('is-error'); $('ntErr').hidden = false; $('nt').focus(); return; }
     const s = STARTS[draft.start][1]();
-    const e = { id: 'm' + Date.now(), c: 'utenti', k: draft.cat, user: 'tu', mine: true, t, s, e: endOf(s, draft.dur), p: $('np').value.trim() || 'Punto sulla mappa',
+    const via = $('na').value.trim().slice(0, 80), nome = $('np').value.trim();
+    const e = { id: 'm' + Date.now(), c: 'utenti', k: draft.cat, user: 'tu', mine: true, t, s, e: endOf(s, draft.dur), p: (nome || via || 'Punto sulla mappa').slice(0, 80), a: nome ? via : '',
       tag: draft.cat === 'poi' ? 'Posto' : CATS[draft.cat].n, ll: [+draft.at.lng.toFixed(5), +draft.at.lat.toFixed(5)], d: $('nx').value.trim() || 'Segnalato da @' + me() + '.', g: 0, h: slug($('nh').value) ? '#' + slug($('nh').value) : '', ...(draft.ph ? { ph: draft.ph } : {}) };
     if (cloud) { R.pins.push(e);
-      const rowC = { tag: e.h || null, kind: draft.cat, title: t, descr: $('nx')?.value.trim() || e.d, place: e.p, lat: e.ll[1], lon: e.ll[0], starts_at: new Date(e.s).toISOString(), ends_at: new Date(isFinite(e.e) ? e.e : e.s + 7 * 24 * H).toISOString() }, shot = draft.ph;
+      const rowC = { tag: e.h || null, kind: draft.cat, title: t, descr: $('nx')?.value.trim() || e.d, place: e.p, address: e.a || null, lat: e.ll[1], lon: e.ll[0], starts_at: new Date(e.s).toISOString(), ends_at: new Date(isFinite(e.e) ? e.e : e.s + 7 * 24 * H).toISOString() }, shot = draft.ph;
       /* la foto sale per prima: se non ci riesce il pin si attacca lo stesso, senza foto, e lo diciamo */
       cloud.nick(me()).then(() => shot && cloud.addPhoto ? cloud.addPhoto(shot).catch(err => { console.warn(err); delete e.ph; toast('Pin attaccato senza foto: non sono riuscito a caricarla.'); return null; }) : null)
         .then(path => cloud.addPin(path ? { ...rowC, photo: path } : rowC))
@@ -1240,11 +1342,14 @@ function addLive(rows) {
 const liveReady = location.protocol.startsWith('http') ? fetch('eventi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(rows => { if (addLive(rows)) { if (hasSagre() !== sagreOn) drawCats(); if (!document.activeElement?.matches?.('input,textarea')) render(); } }).catch(() => {}) : Promise.resolve();
 /* aperta da un link a una scheda: si va al suo giorno e la si apre. Se l'evento non è tra quelli di casa
    si aspetta il file del mattino prima di dire che non c'è più (al massimo 6 secondi). */
-(() => { let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) {} if (!id) return;
+(() => { let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) {}
+  if (!id || /[=&]/.test(id)) return;   /* v40 · il ritorno dall'accesso con Google porta dati dopo il #: non è una scheda */
   try { history.replaceState(null, '', hBase()); } catch (err) {}
-  const ready = new Promise(r => { if (map.loaded()) r(); else map.once('load', r); });
+  const ready = new Promise(r => { if (map.loaded()) r(); else map.once('load', r); }), pin = UUID.test(id);
   const go = () => { const e = byId(id); if (!e) return false; showDay(e); $('intro').hidden = true; ready.then(() => { if (!selected && !$('sheetWrap').firstElementChild) open(id); }); return true; };
-  if (!go()) Promise.race([liveReady, new Promise(r => setTimeout(r, 6000))]).then(() => { if (!go()) toast('Questo evento non c’è più: forse è già finito.'); }); })();
+  /* v40 · un pin di persona sta sulla bacheca: prima di dire che si è staccato si aspetta la prima lettura (al massimo 8 secondi) */
+  if (!go()) Promise.race([Promise.all([liveReady, pin && cloud ? boardReady : null]), new Promise(r => setTimeout(r, pin ? 8000 : 6000))])
+    .then(() => { if (!go()) toast(pin ? 'Questo pin si è già staccato.' : 'Questo evento non c’è più: forse è già finito.'); }); })();
 $('add').classList.add('is-hello'); setTimeout(() => $('add').classList.remove('is-hello'), 2600);
 map.once('load', () => { casa(); drawPins(visible()); riordinaTutto(); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
 setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);
