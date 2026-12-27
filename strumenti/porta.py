@@ -5,9 +5,9 @@ Uso:  python3 strumenti/porta.py [cartella del prototipo]
 
 Copia così come sono i file dell'app (li scrive il thread della grafica, data.js quello degli eventi)
 e genera index.html dal loro, aggiungendo ciò che serve solo al sito vero: titolo, anteprima per
-i link, icona per il telefono e i tre script config.js, cloud.js, live.js.
+i link, icona per il telefono e gli script installa.js, config.js, cloud.js, live.js.
 La mappa (map/t, map/f) la spacchetta dai pacchetti del prototipo con tessere.py.
-Non tocca: config.js, cloud.js, live.js, site.webmanifest, supabase/, aggiorna/, eventi.json.
+Non tocca: installa.js, sw.js, offline.html, pwa/, config.js, cloud.js, live.js, site.webmanifest, supabase/, aggiorna/, eventi.json.
 """
 import re, shutil, sys
 from pathlib import Path
@@ -28,7 +28,7 @@ from tessere import spacchetta
 print('Mappa:', spacchetta(SRC, DST))
 
 # oltre all'elenco fisso, ogni script e foglio di stile locale che index.html carica (così un file nuovo non resta indietro)
-MINE = {'config.js', 'cloud.js', 'live.js'}
+MINE = {'config.js', 'cloud.js', 'live.js', 'installa.js'}
 for ref in re.findall(r'<(?:script[^>]*\bsrc|link[^>]*\bhref)="([^":]+\.(?:js|css))"', html):
     if '/' not in ref and ref not in FILES and ref not in MINE:
         FILES.append(ref)
@@ -57,6 +57,7 @@ html = once(r'<title>.*?</title>', f'<title>{TITLE}</title>', html)
 html = once(r'<meta name="claude:search"[^>]*>\n?', f'''<meta name="description" content="{DESCR}">
 <link rel="canonical" href="{SITE}">
 <link rel="manifest" href="site.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="sfuei">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="sfuei">
@@ -67,8 +68,13 @@ html = once(r'<meta name="claude:search"[^>]*>\n?', f'''<meta name="description"
 <meta property="og:locale" content="it_IT">
 <meta name="twitter:card" content="summary">
 ''', html)
+# Anteprima del link (WhatsApp, Telegram…): se la grafica ha preparato l'immagine grande 1200x630 si usa quella.
+if (DST / 'img' / 'anteprima.jpg').is_file():
+    html = once(r'<meta property="og:image" content="[^"]*">',
+                f'<meta property="og:image" content="{SITE}img/anteprima.jpg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">', html)
+    html = once(r'<meta name="twitter:card" content="summary">', '<meta name="twitter:card" content="summary_large_image">', html)
 html = once(r'<script src="lib/maplibre-gl\.js"></script>',
-            '<script src="config.js"></script>\n<script src="cloud.js"></script>\n<script src="lib/maplibre-gl.js"></script>\n<script src="live.js"></script>', html)
+            '<script src="installa.js"></script>\n<script src="config.js"></script>\n<script src="cloud.js"></script>\n<script src="lib/maplibre-gl.js"></script>\n<script src="live.js"></script>', html)
 # Telefoni col tema scuro (Samsung Internet, Chrome): senza questa dichiarazione il browser ricolora la pagina a modo suo.
 # La pagina dichiara nel meta ciò che style.css dice già (color-scheme: dark = "i miei colori vanno bene anche al buio"):
 # i browser basati su Chromium guardano il meta, non il CSS, per decidere se ricolorare. L'aspetto non cambia da nessuna parte.

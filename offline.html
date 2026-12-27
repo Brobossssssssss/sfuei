@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#CBBFE6">
+<meta name="robots" content="noindex">
+<title>sfuei · sei senza rete</title>
+<style>
+@font-face{font-family:"Londrina Solid";src:url(font/londrina-solid.woff2) format("woff2");font-display:swap;size-adjust:108%}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#CBBFE6;color:#0A0A0A;font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom))}
+main{width:100%;max-width:360px;background:#F7F1EA;border:2.5px solid #0A0A0A;box-shadow:7px 7px 0 0 #D4FF00;padding:26px 22px 22px;transform:rotate(-.6deg);text-align:left}
+img{display:block;width:72px;height:72px;margin:0 0 14px;transform:rotate(-4deg)}
+h1{font-family:"Londrina Solid","Arial Black",system-ui,sans-serif;font-weight:400;font-size:34px;line-height:1;margin:0 0 10px;text-transform:lowercase}
+p{font-size:16px;line-height:1.45;margin:0 0 20px}
+button{font:inherit;font-family:"Londrina Solid","Arial Black",system-ui,sans-serif;font-size:20px;text-transform:lowercase;width:100%;min-height:52px;background:#D4FF00;color:#0A0A0A;border:2.5px solid #0A0A0A;box-shadow:4px 4px 0 0 #FF2E88;cursor:pointer}
+button:active{transform:translate(2px,2px);box-shadow:2px 2px 0 0 #FF2E88}
+button:focus-visible{outline:3px solid #0A0A0A;outline-offset:3px}
+small{display:block;margin-top:14px;font-size:13px;color:#4A463F;min-height:1.3em}
+</style>
+</head>
+<body>
+<main>
+  <img src="icon/icon-192.png" alt="" width="72" height="72">
+  <h1>Sei senza rete</h1>
+  <p>sfuei ha bisogno di internet per mostrarti cosa succede in Friuli. Appena torna la linea riparte da sola.</p>
+  <button type="button" id="r">Riprova</button>
+  <small id="s" role="status"></small>
+</main>
+<script>
+(function () {
+  var s = document.getElementById('s'), casa = new URL('./', location.href).href;
+  function vai() { s.textContent = 'Provo…'; fetch(casa, { cache: 'no-store' }).then(function (r) { if (r.ok) location.replace(casa); else s.textContent = 'Ancora niente rete.'; }, function () { s.textContent = 'Ancora niente rete.'; }); }
+  document.getElementById('r').onclick = vai;
+  addEventListener('online', vai);
+})();
+</script>
+</body>
+</html>

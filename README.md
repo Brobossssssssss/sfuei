@@ -14,6 +14,7 @@ Pagina statica, senza build. La radice del repo è il sito, pubblicato con GitHu
 | Eventi raccolti a mano | `data.js` | come sopra |
 | Eventi aggiornati ogni mattina | `eventi.json`, `aggiorna/`, `.github/workflows/` | workflow GitHub Actions, senza AI |
 | Bacheca condivisa (pin, "ci vado", messaggi, note, voti) | `cloud.js`, `config.js`, `supabase/schema.sql` | questo repo |
+| App installabile sul telefono (icona, schermo intero, pagina «Sei senza rete») | `site.webmanifest`, `installa.js`, `sw.js`, `offline.html`, `pwa/` | questo repo; le schermate si rifanno con `strumenti/schermate-pwa.js` |
 | Mappa: tessere illustrate in file singoli | `live.js`, `map/t/`, `map/f/` | `strumenti/tessere.py` le spacchetta dai pacchetti del prototipo (lo chiama `porta.py`) |
 
 ## Aggiornare l'app
