@@ -1,6 +1,6 @@
 // Link #uuid di un pin di persona (v40): un altro telefono lo apre e vede la scheda; staccato il pin, la frase giusta.
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
-const U = process.env.SITO || 'https://brobossssssssss.github.io/sfuei/';
+const U = process.env.SITO || 'https://sfuei.github.io/';
 const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 (async () => { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } });
   const nuovo = async () => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'it-IT', timezoneId: 'Europe/Rome' })).newPage(); await p.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ path: '/tmp/t/tabler/package/dist/' + r.request().url().split('/dist/')[1].split('?')[0] })); return p; };

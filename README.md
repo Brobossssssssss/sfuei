@@ -2,7 +2,7 @@
 
 Web app per eventi, posti e storie del Friuli Venezia Giulia: una mappa dove gli eventi sono attaccati dove succedono e dove chiunque può attaccare il suo.
 
-Online: https://brobossssssssss.github.io/sfuei/
+Online: https://sfuei.github.io/
 
 ## Com'è fatta
 
