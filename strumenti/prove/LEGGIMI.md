@@ -14,6 +14,7 @@ node strumenti/prove/mucchi.js                # da telefono tocca il mucchio pi�
 node strumenti/prove/accesso-google.js        # cloud.js e Google senza passare da Google: ritorno simulato con gettoni di ospiti, esiti di landed, secondo giro, annullato, logout
 node strumenti/prove/google-a-schermo.js      # v41 a schermo col cloud.js vero: «Entra con Google» in Profilo e modulo, ritorno con la bozza, Profilo da dentro (utente finto: il server rifiuta le foto, si prova il ripiego), Esci, invito a installare; PC=1
 node strumenti/prove/link-pin-persona.js      # il link #uuid di un pin di persona apre la sua scheda da un altro telefono
+node strumenti/prove/rete-che-inciampa.js     # elenco delle tessere e tessere che cadono, eventi.json che non arriva: la cartina deve comparire lo stesso (live.js insiste)
 node strumenti/prove/installabile.js          # app installabile: manifest secondo Chrome, service worker, pagina «Sei senza rete», SFInstall su Android, iPhone e dentro Instagram
 ```
 
