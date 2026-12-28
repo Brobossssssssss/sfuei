@@ -340,9 +340,11 @@ $('q').addEventListener('keydown', ev => { if (ev.key === 'Enter' && $('place').
 const base = new URL('.', location.href).href;
 /* Le tessere della mappa (OpenStreetMap, ridotte ai soli strati usati) sono impacchettate in pochi file
    map/*.json: chiave "z/x/y", valore tessera gzip in base64. Nell'app vera arriveranno da un server di mappe. */
-const getJson = u => fetch(base + u).then(r => r.ok ? r.json() : Promise.reject(new Error('map ' + r.status)));
-const packs = {}, getPack = k => packs[k] ||= getJson('map/' + k + '.json');
-const tileIndex = getJson('map/index.json');
+/* v44.1 · un pacchetto che non arriva si richiede altre due volte, e se fallisce non resta in memoria come fallito */
+const getJson = (u, n = 0) => fetch(base + u).then(r => r.ok ? r.json() : Promise.reject(new Error('map ' + r.status))).catch(err => n < 2 ? new Promise(r => setTimeout(r, 1200 * (n + 1))).then(() => getJson(u, n + 1)) : Promise.reject(err));
+const packs = {}, getPack = k => packs[k] ||= getJson('map/' + k + '.json').catch(err => { delete packs[k]; throw err; });
+const tileIndex = window.SF_LIVE ? Promise.resolve({}) : getJson('map/index.json');   /* sul sito vero le tessere le dà live.js */
+tileIndex.catch(() => {});
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 maplibregl.addProtocol('sf', async p => {
   const path = p.url.slice(5);
@@ -1059,7 +1061,7 @@ function drawPanel() {
     const showFrom = only !== 'note' && (list.length > 0 || !!SPEC[only]), showTags = tags.length > 1 || (tags.length > 0 && q.trim()[0] === '#');
     const KP = kidsPage(), nFree = ev.filter(e => e.price && e.price[0] === 'f').length;
     const title = only === 'note' ? 'Note' : KP ? SPEC[only].n : only === 'poi' && !q.trim() ? 'Posti e leggende' : q.trim() ? (q.trim()[0] === '#' ? esc(q.trim()) : 'Risultati') : when === 'later' ? 'Più avanti' : when === 'now' ? 'Adesso' : when === 0 ? 'Oggi' : GG[d.getDay()] + ' ' + d.getDate();
-    p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : KP && only === 'sagre' ? (nEv ? (nEv === 1 ? '1 sagra' : nEv + ' sagre') + ' in programma, da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' : 'Per ora non c’è nessuna sagra in programma.') : KP ? (nEv ? (nEv === 1 ? '1 cosa' : nEv + ' cose') + (kidsFree ? ' gratis' : '') + ' da fare con i bambini' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + ', da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' + (!kidsFree && nFree ? (nFree === 1 ? ' Una è gratis.' : ' ' + nFree + ' sono gratis.') : '') + ageNote() : 'Per ora non c’è niente' + (kidsFree ? ' di gratuito' : '') + ' in programma per i più piccoli' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + '.' + ageNote()) : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : only === 'utenti' && !nEv && !fake.length ? 'Qui sta quello che attaccano le persone: ritrovi, partite, cose viste in giro.' + (nx ? (nx.o === 'later' ? ' Qualcosa c’è più avanti.' : ' Il primo è ' + nx.n + '.') : '') : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${KP && only === 'kids' ? agesRow() : ''}${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
+    p.innerHTML = `<div class="phead"><h2 class="sf-title">${title}</h2><p class="sf-small lead">${only === 'note' ? 'Lasciate dalle persone. Restano sulla mappa finché sono utili.' : KP && only === 'sagre' ? (nEv ? (nEv === 1 ? '1 sagra' : nEv + ' sagre') + ' in programma, da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' : 'Per ora non c’è nessuna sagra in programma.') : KP ? (nEv ? (nEv === 1 ? '1 cosa' : nEv + ' cose') + (kidsFree ? ' gratis' : '') + ' da fare con i bambini' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + ', da oggi al ' + (y => y.getDate() + ' ' + MESI[y.getMonth()])(new Date(Math.max(...ev.map(e => e.s)))) + '.' + (!kidsFree && nFree ? (nFree === 1 ? ' Una è gratis.' : ' ' + nFree + ' sono gratis.') : '') + ageNote() : 'Per ora non c’è niente' + (kidsFree ? ' di gratuito' : '') + ' in programma per i più piccoli' + (kidsAge != null ? ' ' + AGES[kidsAge][3] : '') + '.' + ageNote()) : only === 'poi' && !q.trim() ? list.filter(isPlace).length + ' luoghi tra piazze, castelli, riti e leggende, ognuno con le sue fonti.' : q.trim() ? (F.fix ? `Con «${esc(q.trim())}» non trovo niente: ti mostro «${esc(F.fix)}». ` : '') + (!list.length ? 'Ricerca in tutte le date, anche oltre questi sette giorni.' : (F.wl ? WLAB[F.wl] + ': ' : '') + (list.length === 1 ? '1 risultato' : list.length + ' risultati') + (F.wl ? '.' : ' in tutte le date.')) : only === 'utenti' && !nEv && !fake.length ? 'Qui sta quello che attaccano le persone: ritrovi, partite, cose viste in giro.' + (nx ? (nx.o === 'later' ? ' Qualcosa c’è più avanti.' : ' Il primo è ' + nx.n + '.') : '') : !nEv ? (when === 'now' ? 'In questo momento non c’è niente in corso' : when === 'later' ? 'Più avanti non c’è ancora niente' + kd + ' in programma' : 'Per questo giorno non c’è ancora niente' + kd + ' in programma') + (nx ? (nx.o === 'later' ? '. Qualcosa c’è più avanti.' : '. Il primo è ' + nx.n + '.') : '.') : when === 'later' ? (nEv === 1 ? '1 evento' : nEv + ' eventi') + kd + ' ' + (a => { const x = new Date(Math.min(...ev.map(e => e.s))), y = new Date(Math.max(...ev.map(e => e.s))); return 'dal ' + x.getDate() + ' ' + MESI[x.getMonth()] + ' al ' + y.getDate() + ' ' + MESI[y.getMonth()] + ', giorno per giorno.'; })() : nEv === 1 ? '1 evento' + kd + ' in Friuli' + (nSt ? ', di musica e cultura.' : '.') : nEv + ' eventi' + kd + ' in Friuli' + (nSt === nEv ? ', tutti di musica e cultura.' : nSt ? ', di cui ' + nSt + ' di musica e cultura.' : '.')}</p></div>${koBox()}${KP && only === 'kids' ? agesRow() : ''}${showFrom || showTags ? `<div class="tools" id="tools">${showFrom ? fromRow(true) : ''}${showTags ? `<div class="tagsrow" id="tagsrow">${tags.map(([h, n]) => `<button data-h="${esc(h)}" class="${q.trim().toLowerCase() === h ? 'is-on' : ''}">${esc(h)}<small>${n}</small></button>`).join('')}</div>` : ''}</div>` : ''}${list.length ? nxBtn : ''}
       ${only === 'note' ? marksBlock() : ''}
       ${near ? block('Dal più vicino', ev.slice().sort(byDist)) : KP ? byDay(ev, false) : when === 'later' && !q.trim() ? byDay(ev, !only) : block('In corso', ev.filter(isLive)) + block('Musica e cultura', ev.filter(e => !isLive(e) && star(e) && !(aParte && lungo(e)))) + block('Altro in programma', ev.filter(e => !isLive(e) && !star(e) && !(aParte && lungo(e)))) + (aParte ? lunghiBlock(piuGiorni) : '')}${typeof when === 'number' && !only && !q.trim() ? recBlock(when) : ''}${block('Nei dintorni, entro 12 km', aro)}${block('Dalle persone, per ora esempi', fake)}${only === 'poi' || q.trim() ? (near ? block('Posti, dal più vicino', list.filter(e => !isFinite(e.e)).sort(byDist)) : Object.entries(PC).map(([k, c]) => block(c.n, list.filter(e => isPlace(e) && e.pk === k))).join('') + block('Posti segnalati', list.filter(e => !isFinite(e.e) && !e.pk)))
         : block(near ? 'Posti qui vicino' : 'Posti da vedere', near ? list.filter(e => !isFinite(e.e)).sort(byDist).slice(0, 5) : list.filter(e => !isFinite(e.e) && (!e.pk || e.r === 1)).slice(0, 5)) + (PLACES.length && !only ? `<button class="sf-btn morepoi" id="morePoi"><i class="ti ti-map-search" aria-hidden="true"></i>Tutti i ${PLACES.length} posti e le leggende</button>` : '')}
@@ -1387,7 +1389,8 @@ function render() {
   drawPins(v); drawMarks(); drawPanel(); drawRail(); drawTabs(); casa(); riordinaTutto();   /* v37: in fondo, quando la striscia in basso ha preso il suo posto */
   /* i pin inventati non contano tra gli eventi né tra i live */
   const n = v.filter(e => isFinite(e.e) && !e.demo).length, live = v.filter(e => isLive(e) && !e.demo).length;
-  $('count').innerHTML = only === 'poi' ? `${v.filter(isPlace).length} posti e leggende` : only === 'note' ? (k => k === 1 ? '1 nota' : k + ' note')(allMarks().filter(m => mscore(m) > GONE).length) : `${n ? n + (n === 1 ? ' evento' : ' eventi') : 'nessun evento'}${live ? `<span class="count__l"> · <span class="sf-dot" aria-hidden="true"></span> ${live} live</span>` : ''}`;
+  $('count').innerHTML = only === 'poi' ? `${v.filter(isPlace).length} posti e leggende` : only === 'note' ? (k => k === 1 ? '1 nota' : k + ' note')(allMarks().filter(m => mscore(m) > GONE).length) : `<span class="count__n">${n ? n + (n === 1 ? ' evento' : ' eventi') : 'nessun evento'}</span>${liveKo ? koChip() : live ? `<span class="count__l"> · <span class="sf-dot" aria-hidden="true"></span> ${live} live</span>` : ''}`;
+  $('count').classList.toggle('is-ko', liveKo && only !== 'poi' && only !== 'note');   /* v44.1 · sugli schermi stretti il cartellino «riprova» prende il posto del numero */
 }
 /* ---------- intro ---------- */
 {
@@ -1402,6 +1405,10 @@ function render() {
   addEventListener('keydown', ev => { if (ev.key === 'Escape') out(); });
 }
 addEventListener('keydown', ev => { if (ev.key !== 'Escape' || !$('intro').hidden) return; if ($('place').classList.contains('is-on')) placing(false); else if ($('sheetWrap').firstElementChild) close(); else closeMark(); });
+/* v44.1 · stato del file del mattino: serve già al primo disegno */
+let liveKo = false, liveBusy = null, liveVoce = '', koGiri = 0, linkAttesa = null;
+const koChip = () => `<button class="count__ko${liveBusy ? ' is-busy' : ''}" id="liveKo" type="button" aria-label="Mancano degli eventi: riprova a caricarli"><i class="ti ti-refresh" aria-hidden="true"></i><span class="count__kx">ne mancano: </span><span class="count__kw">riprova</span></button>`;
+const koBox = () => liveKo && only !== 'poi' && only !== 'note' ? `<div class="liveko${liveBusy ? ' is-busy' : ''}" id="liveKoBox" role="status"><i class="ti ti-alert-triangle liveko__i" aria-hidden="true"></i><span class="liveko__t"><b>Mancano degli eventi</b><small>Quelli raccolti stamattina non sono arrivati: la rete ha inciampato. Per ora ne vedi solo una parte.</small></span><button class="sf-btn liveko__b" id="liveKoB" type="button"><i class="ti ti-refresh" aria-hidden="true"></i>Riprova</button></div>` : '';
 drawDays(); render();
 /* eventi del mattino: sul sito vero un file eventi.json viene riscritto ogni giorno. Se manca o è rotto si resta con data.js.
    Entra solo una riga completa, in regione, con la sua fonte https. Un doppione è la stessa pagina con l'inizio a meno di 12 ore:
@@ -1421,7 +1428,31 @@ function addLive(rows) {
   });
   return n;
 }
-const liveReady = location.protocol.startsWith('http') ? fetch('eventi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(rows => { if (addLive(rows)) { if (hasSagre() !== sagreOn) drawCats(); if (!document.activeElement?.matches?.('input,textarea')) render(); } }).catch(() => {}) : Promise.resolve();
+/* v44.1 · il file del mattino si chiede tre volte (dal secondo tentativo saltando la memoria del browser, ogni volta al massimo
+   8 secondi). Se non arriva lo si dice: un cartellino accanto al conto e un riquadro in cima all'elenco, tutti e due con «Riprova».
+   Poi si riprova da soli quando torna la rete, quando si torna sulla pagina e tre volte a distanza. */
+const liveGet = n => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 8000);
+  return fetch('eventi.json', { cache: n ? 'reload' : 'no-cache', signal: ac.signal }).then(r => r.ok ? r.json() : Promise.reject(new Error('eventi ' + r.status)))
+    .then(rows => Array.isArray(rows) ? rows : Promise.reject(new Error('eventi rotti'))).finally(() => clearTimeout(t)); };
+const liveTry = n => liveGet(n).catch(err => n < 2 ? new Promise(r => setTimeout(r, n ? 4000 : 1500)).then(() => liveTry(n + 1)) : Promise.reject(err));
+const liveDraw = () => { if (!document.activeElement?.matches?.('input,textarea')) render(); };
+function liveLoad(come) {   /* come: 'auto' all'apertura, 'mano' dal pulsante, 'zitto' quando si riprova da soli */
+  if (liveBusy) { if (come === 'mano') liveVoce = 'mano'; return liveBusy; }
+  liveVoce = come;
+  liveBusy = liveTry(come === 'auto' ? 0 : 1).then(rows => { const era = liveKo, v = liveVoce, n = addLive(rows); liveBusy = null; liveKo = false;
+    if (n && hasSagre() !== sagreOn) drawCats(); if (n || era) liveDraw();
+    if (v !== 'auto') toast(n ? 'Eccoli: gli eventi sono arrivati.' : 'Fatto. Non c’era altro da aggiungere.');
+    if (linkAttesa) { const g = linkAttesa; linkAttesa = null; if (!g()) toast('Questo evento non c’è più: forse è già finito.'); }
+  }, () => { const v = liveVoce; liveBusy = null; liveKo = true; liveDraw();
+    if (v === 'auto') toast('Non sono arrivati tutti gli eventi.', 3200); else if (v === 'mano') toast('Ancora niente: la rete non risponde. Riprova tra poco.', 4200);
+    if (koGiri < 3) setTimeout(() => { if (liveKo) liveLoad('zitto'); }, [15000, 45000, 120000][koGiri++]); });
+  if (come === 'mano') liveDraw();
+  return liveBusy;
+}
+const liveReady = location.protocol.startsWith('http') ? liveLoad('auto') : Promise.resolve();
+addEventListener('online', () => { if (liveKo) liveLoad('zitto'); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && liveKo) liveLoad('zitto'); });
+document.addEventListener('click', ev => { if (ev.target.closest?.('#liveKo, #liveKoB')) liveLoad('mano'); });
 /* aperta da un link a una scheda: si va al suo giorno e la si apre. Se l'evento non è tra quelli di casa
    si aspetta il file del mattino prima di dire che non c'è più (al massimo 6 secondi). */
 (() => { let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) {}
@@ -1431,7 +1462,8 @@ const liveReady = location.protocol.startsWith('http') ? fetch('eventi.json', { 
   const go = () => { const e = byId(id); if (!e) return false; showDay(e); $('intro').hidden = true; ready.then(() => { if (!selected && !$('sheetWrap').firstElementChild) open(id); }); return true; };
   /* v40 · un pin di persona sta sulla bacheca: prima di dire che si è staccato si aspetta la prima lettura (al massimo 8 secondi) */
   if (!go()) Promise.race([Promise.all([liveReady, pin && cloud ? boardReady : null]), new Promise(r => setTimeout(r, pin ? 8000 : 6000))])
-    .then(() => { if (!go()) toast(pin ? 'Questo pin si è già staccato.' : 'Questo evento non c’è più: forse è già finito.'); }); })();
+    .then(() => { if (go()) return; if (!pin && (liveKo || liveBusy)) { linkAttesa = go; return; }   /* v44.1 · il file non è ancora arrivato: si aspetta lui */
+      toast(pin ? 'Questo pin si è già staccato.' : 'Questo evento non c’è più: forse è già finito.'); }); })();
 $('add').classList.add('is-hello'); setTimeout(() => $('add').classList.remove('is-hello'), 2600);
 map.once('load', () => { casa(); drawPins(visible()); riordinaTutto(); if (!calm.matches) { $('map').classList.add('is-boot'); setTimeout(() => $('map').classList.remove('is-boot'), 1400); } });
 setInterval(() => { const n = mine.length; mine = mine.filter(e => e.e > Date.now()); if (mine.length !== n) store.set('pins', mine);

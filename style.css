@@ -1992,3 +1992,23 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 /* la nota su come si installa stava in corsivo a mano dentro il riquadro del Profilo: testo normale, si legge meglio */
 :root:root .gira .inst__nota,:root:root .gira .inst__passi{margin-top:0;font-family:var(--font-body);font-weight:400;font-size:15px;line-height:21px}
 #app.spinta-fitta #count .count__l{display:none}
+/* ============ v44.1 · eventi del mattino non arrivati ============
+   Un cartellino giallo dentro il conto degli eventi («riprova») e un riquadro in cima all'elenco. Giallo = attenzione, come «adesso».
+   Sugli schermi stretti (spinta-fitta) resta il cartellino con la parola e va via il numero, che in quel momento è comunque sbagliato. */
+:root .count__ko{appearance:none;position:relative;display:inline-flex;align-items:center;gap:5px;margin:-3px -6px -3px 9px;padding:0 9px 1px 6px;border:2px solid var(--ink);border-radius:999px;background:var(--postit);color:var(--ink);box-shadow:1.5px 1.5px 0 0 var(--ink);font-family:var(--font-block);font-weight:400;font-size:14.5px;line-height:15px;letter-spacing:.02em;text-transform:lowercase;white-space:nowrap;cursor:pointer;vertical-align:middle;transform:rotate(1.5deg)}
+/* alto quanto la riga del conto, così la striscia non cresce; l'area che prende il tocco è più grande di lui */
+:root .count__ko::after{content:"";position:absolute;inset:-6px -6px -10px}
+:root .count__ko i{font-size:14px;line-height:1}
+:root .count__ko:active{translate:1px 1px;box-shadow:.5px .5px 0 0 var(--ink)}
+:root .count__ko .count__kx{display:none}
+@media (min-width:900px){:root .count__ko .count__kx{display:inline}#app.spinta-stretta .count__ko .count__kx{display:none}}
+#app.spinta-fitta #count.is-ko .count__n{display:none}
+#app.spinta-fitta #count.is-ko .count__ko{margin-left:-6px}
+:root .count__ko.is-busy i,:root .liveko.is-busy .liveko__b i{animation:ko-gira .9s linear infinite}
+@keyframes ko-gira{to{rotate:360deg}}
+:root .liveko{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:4px 10px;margin:2px 0 12px;padding:10px 12px 12px;background:var(--postit) var(--grain);border:2px solid var(--ink);color:var(--ink);box-shadow:3px 3px 0 0 var(--ink)}
+:root .liveko__i{font-size:24px;line-height:26px}
+:root .liveko__t b{display:block;font-family:var(--font-block);font-weight:400;font-size:21px;line-height:24px;letter-spacing:.02em;text-transform:lowercase}
+:root .liveko__t small{display:block;margin-top:1px;font-family:var(--font-body);font-size:13.5px;line-height:18px}
+:root .liveko__b{grid-column:2;justify-self:start;margin-top:6px;min-height:38px;padding:0 14px;background:var(--paper);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){:root .count__ko.is-busy i,:root .liveko.is-busy .liveko__b i{animation:none}}
