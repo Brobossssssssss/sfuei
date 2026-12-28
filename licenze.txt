@@ -2,6 +2,8 @@ sfuei usa simboli di due raccolte libere, ridisegnati sulla propria griglia (ved
 sulla mappa. Dal 22 dicembre 2026 i simboli degli eventi, le icone dei comandi, le cornici, le righe e i disegni grandi
 sono disegnati a mano apposta per sfuei (doodle.js, font/sfuei-penna.woff2, icon/penna-*.svg) e non vengono da raccolte.
 La pagina carica ancora il carattere di icone Tabler, di riserva, per le icone non ancora ridisegnate.
+Per far girare sfuei ci sono due pulsanti che aprono WhatsApp e Telegram con un messaggio già scritto: nomi e simboli
+sono marchi dei rispettivi proprietari e servono solo a dire dove porta il pulsante (disegni dal set Tabler Icons).
 
 Dati geografici: il bordo della regione (edge.js) e l'elenco dei comuni con il loro punto di partenza (towns.js)
 sono ricavati dai confini amministrativi ISTAT nella raccolta openpolis/geojson-italy

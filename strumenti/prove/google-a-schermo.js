@@ -33,7 +33,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
   try {
     // 1 · ospite: Profilo
     await apri(); await intro(); await profilo();
-    ok(await p.isVisible('#acc') && await p.isVisible('#accIn') && !(await p.isVisible('#avIn')) && !(await p.isVisible('#accOut')), 'ospite, Profilo: riquadro con «Entra con Google», niente foto profilo né «Esci»');
+    ok(await p.isVisible('#acc') && await p.isVisible('#accIn') && await p.isVisible('#accFace') && !(await p.isVisible('#avIn')) && !(await p.isVisible('#accOut')), 'ospite, Profilo: riquadro con «Entra con Google», niente foto profilo né «Esci»');
     const st0 = await p.evaluate(() => SFInstall.state()); ok(st0 === 'manual' ? await p.isVisible('#inst') : true, 'Profilo: riquadro «Metti sfuei sul telefono» (stato del browser: ' + st0 + ')');
     await p.screenshot({ path: OUT + '1-profilo-ospite.png' });
     // con l'invito del browser pronto compare il pulsante, e toccarlo chiama l'invito
@@ -49,7 +49,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
     // 3 · modulo Attacca da ospite: riquadro al posto della foto, si parte con la bozza
     if (!PC) { await p.click('[data-v="map"]'); await p.waitForTimeout(600); }
     await p.click('#add'); await p.waitForTimeout(300); await p.click('#addMenu [data-m="pin"]'); ok(await qui('#nt') > 0, 'modulo Attacca aperto');
-    await p.click('#nmore summary'); await p.waitForTimeout(300);
+    if (!(await p.isVisible('#phEntra'))) { await p.click('#nmore summary'); await p.waitForTimeout(300); }   // fino alla v43 la foto stava dentro «Altro, se vuoi»
     ok(await p.isVisible('#phEntra') && !(await p.isVisible('#phBox')), 'ospite, modulo: al posto della foto c\'è «Entra con Google»');
     await p.fill('#nt', T); await p.locator('#phEntra').scrollIntoViewIfNeeded(); await p.screenshot({ path: OUT + '3-modulo-ospite.png' });
     await p.evaluate(() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && k === 'sfuei.oauth') sessionStorage.__pend = v; return o.apply(this, arguments); }; });   // copia di ciò che resta in sospeso: da Google non si legge
@@ -85,23 +85,27 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process
     await p.click('#accOut'); await p.waitForTimeout(2500); const t5 = await toast();
     ok(/Sei uscito/.test(t5) && await p.evaluate(() => SFCloud.who()) === null, 'secondo tocco: uscito («' + t5.slice(0, 40) + '…»)'); ok(await p.isVisible('#accIn'), 'e torna «Entra con Google»');
     finto = false;
-    // 8 · la spinta (v43): il tondo accanto alla legenda che ogni tanto si allunga in un invito; ha preso il posto dell'invito piccolo .inst-hint
+    // 8 · Condividi e Scarica accanto alla legenda (v44; in v43 era un tondo solo, in v41 l'invito piccolo .inst-hint)
     await p.addInitScript(() => { addEventListener('load', () => setTimeout(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__chiesto = (window.__chiesto || 0) + 1; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: 'dismissed' }); dispatchEvent(e); }, 1500)); });
     await apri('?x=3', 5000); await intro(); await p.waitForTimeout(800);
     const box = sel => p.evaluate(q => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width ? [r.left, r.top, r.right, r.bottom] : null; }, sel);
     const tocca2 = (a, b) => !!a && !!b && a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
-    ok(await p.isVisible('#spinta') && !(await p.locator('.inst-hint').count()), 'sulla mappa c\'è il tondo della spinta accanto alla legenda');
-    ok(!tocca2(await box('#spinta'), await box('#leg')) && !tocca2(await box('#spinta'), await box('#add')), 'da ferma non copre la legenda né il pulsante Attacca');
-    await p.evaluate(() => window.__spinta.ferma()); await p.click('#spinta'); await p.waitForTimeout(400);
-    ok(await p.isVisible('#spintaM [data-k="gira"]') && await p.isVisible('#spintaM [data-k="inst"]'), 'toccata da ferma, col browser pronto a installare: apre le due scelte'); await p.screenshot({ path: OUT + '6-spinta-menu.png' });
-    await p.click('#spintaM [data-k="inst"]'); await p.waitForTimeout(700); ok(await p.evaluate(() => window.__chiesto === 1), '«' + (PC ? 'Installala' : 'Mettila sul telefono') + '» apre la finestra di installazione del browser');
-    await p.evaluate(() => window.__spinta.mostra('gira')); await p.waitForTimeout(900); const parla = (await p.locator('#spinta').innerText()).trim();
-    ok(/falla girare/i.test(parla), 'quando parla si allunga con l\'invito («' + parla + '»)'); await p.screenshot({ path: OUT + '7-spinta-parla.png' });
+    ok(await p.isVisible('#spinta') && await p.isVisible('#scarica'), 'accanto alla legenda ci sono i due tasti: Condividi e Scarica');
+    for (const q of ['#spinta', '#scarica']) ok(!tocca2(await box(q), await box('#leg')) && !tocca2(await box(q), await box('#add')) && !tocca2(await box(q), await box('#count')), q + ' non copre legenda, Attacca né il conto degli eventi');
+    await p.evaluate(() => window.__spinta.ferma()); await p.click('#spinta'); await p.waitForTimeout(500);
+    const scelte = await p.$$eval('#spintaM [data-gira]', a => a.map(x => x.dataset.gira + (x.href ? ' ' + x.href : '')));
+    ok(['wa', 'tg', 'copia', 'altro'].every(k => scelte.some(x => x.startsWith(k))) || ['wa', 'tg', 'copia'].every(k => scelte.some(x => x.startsWith(k))), 'Condividi apre il foglietto con le strade: ' + scelte.map(x => x.split(' ')[0]).join(', '));
+    const wa = scelte.find(x => x.startsWith('wa ')) || ''; ok(/wa\.me/.test(wa) && wa.includes(encodeURIComponent(new URL(U).origin)), 'il link di WhatsApp porta l\'indirizzo di questo sito (' + wa.slice(3, 90) + ')');
+    await p.screenshot({ path: OUT + '6-condividi.png' });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {}); await p.click('#spintaM [data-gira="copia"]'); await p.waitForTimeout(800); const t6 = await toast();
+    ok(t6.length > 3, '«copia» lo dice (avviso: «' + t6 + '»)'); const copiato = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+    ok(!copiato || copiato.includes(new URL(U).origin), 'e negli appunti c\'è l\'indirizzo del sito' + (copiato ? ' (' + copiato.slice(0, 70) + ')' : ' (appunti non leggibili qui)'));
+    await p.click('#scarica'); await p.waitForTimeout(700); ok(await p.evaluate(() => window.__chiesto === 1), 'Scarica, col browser pronto: un tocco apre la finestra di installazione');
+    // il puntatore finto di Playwright resta sopra i tasti e riapre il foglietto: via di lì
+    await p.mouse.move(195, 520); await p.waitForTimeout(500); await p.evaluate(() => { window.__spinta.chiudi(); window.__spinta.mostra('gira'); }); await p.waitForTimeout(900); const parla = (await p.locator('#spinta').innerText()).trim();
+    ok(/falla girare/i.test(parla), 'ogni tanto Condividi si allunga con l\'invito («' + parla + '»)'); await p.screenshot({ path: OUT + '7-spinta-parla.png' });
     const sp = await box('#spinta'), ct = await box('#count'), sfuma = await p.evaluate(() => document.getElementById('app').classList.contains('spinta-on'));
-    ok(!tocca2(sp, await box('#leg')) && !tocca2(sp, await box('#add')) && sp[0] >= 0 && (!tocca2(sp, ct) || sfuma), 'allungata non copre legenda né Attacca, e il conto degli eventi le lascia il posto se serve ' + JSON.stringify({ spinta: sp && sp.map(Math.round), conto: ct && ct.map(Math.round), sfuma }));
-    await p.evaluate(() => { navigator.share = undefined; try { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } catch (e) {} });
-    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {}); await p.click('#spinta'); await p.waitForTimeout(900); const t6 = await toast();
-    ok(t6.length > 3, 'toccata mentre parla fa girare sfuei (avviso: «' + t6 + '»)'); ok(!(await p.locator('#spinta.is-on').count()), 'e torna tonda');
+    ok(!tocca2(sp, await box('#leg')) && !tocca2(sp, await box('#add')) && sp[0] >= 0 && (!tocca2(sp, ct) || sfuma), 'allungato non copre legenda né Attacca, e il conto degli eventi gli lascia il posto se serve ' + JSON.stringify({ spinta: sp && sp.map(Math.round), conto: ct && ct.map(Math.round), sfuma }));
   } catch (e) { ok(false, 'interrotta: ' + String(e).slice(0, 600)); await p.screenshot({ path: OUT + 'errore.png' }).catch(() => {}); }
   finally { finto = false;
     // pulizia: il pin di prova lo toglie chi l'ha attaccato; se la sessione non c'è più si rientra con i gettoni tenuti da parte

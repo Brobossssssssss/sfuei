@@ -1866,27 +1866,11 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 :root .conti.is-b button+button{border-left:2px dashed var(--ink)}
 :root .conti.is-b i{width:32px;height:32px;border-radius:50%;border:2px solid var(--ink)}
 /* la spinta: il tondo rosa accanto alla legenda che ogni tanto si allunga in un invito */
-:root .spinta{position:absolute;z-index:3;display:inline-flex;align-items:center;justify-content:flex-end;height:var(--h,32px);min-width:var(--h,32px);max-width:var(--h,32px);padding:0;border:2px solid var(--ink);border-radius:999px;background:var(--hot);color:var(--ink);box-shadow:2px 2px 0 0 var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap;font-family:var(--font-block);font-size:15px;line-height:1;letter-spacing:.02em;text-transform:lowercase;transition:max-width .45s cubic-bezier(.3,1.25,.5,1),background-color .2s}
-:root .spinta::after{content:"";position:absolute;inset:-7px}
-:root .spinta i{flex:none;display:grid;place-items:center;width:calc(var(--h,32px) - 4px);font-size:17px}
-:root .spinta__t{flex:none;padding:0 1px 1px 13px;opacity:0;transition:opacity .2s}
-:root .spinta.is-on{max-width:270px;animation:spinta-ciao .75s .4s both}
-:root .spinta.is-on .spinta__t{opacity:1;transition-delay:.05s}
-:root .spinta[data-k="inst"]{background:var(--acid)}
 @keyframes spinta-ciao{0%,100%{rotate:0deg}22%{rotate:-4deg}50%{rotate:3deg}78%{rotate:-1.5deg}}
-:root .spinta-m{position:absolute;z-index:9;display:grid;gap:0;min-width:210px;background:var(--field) var(--grain);border:2px solid var(--ink);box-shadow:4px 4px 0 0 var(--hot);transform:rotate(-.6deg)}
-:root .spinta-m[hidden]{display:none}
-:root .spinta-m button{display:flex;align-items:center;gap:10px;padding:11px 14px;background:none;border:0;color:var(--ink);cursor:pointer;font-family:var(--font-block);font-size:17px;letter-spacing:.02em;text-transform:lowercase;text-align:left}
-:root .spinta-m button+button{border-top:2px dashed var(--ink)}
-:root .spinta-m i{font-size:20px}
-#app.is-placing #spinta,#app.is-placing #spintaM{visibility:hidden}
-.place.is-on~.spinta,.place.is-on~.spinta-m{display:none}
 :root .count{transition:opacity .2s}
 #app.spinta-on .count{opacity:0}
 :root:root:root #app.spinta-stretta #count::before{content:none}
 @media (max-width:899px){
-  :root .spinta{font-size:14px}
-  :root .spinta i{font-size:15px}
 }
 /* risposta al tocco: ogni comando si abbassa appena lo premi (translate a parte, così non tocca le inclinazioni) */
 :root{-webkit-tap-highlight-color:transparent}
@@ -1895,3 +1879,116 @@ details.lore em{font-style:normal;font-weight:700;color:var(--ink)}
 /* apertura breve (chi torna): più svelta */
 :root:root .intro.is-short{--d-card:.28s;--d-let:.4s;--d-ipin:.66s;--d-wob:.8s;--d-mb:.7s;--d-wb:.8s;--d-tag:.92s;--d-lin:.98s;transition-duration:.3s}
 @media (prefers-reduced-motion:reduce){:root .spinta{transition:none}:root .spinta.is-on{animation:none}}
+
+/* =====================================================================
+   v44 · LA COLONNA DI SINISTRA SU PC
+   Roberto, 28/12/2026, sulla v43: «adesso è tutto uguale, non si capisce dove inizia e dove finisce».
+   La colonna è un foglio: carta chiara, diversa dal muro a puntini, col bordo a inchiostro da cima a fondo.
+   Dentro: logo e ricerca, le tre sezioni, poi (solo per gli eventi) giorni e categorie, poi l'elenco.
+   ===================================================================== */
+@media (min-width:900px){
+  :root{--foglio:#EFE9FB;--tabs-h:44px}
+  :root #app.fg-b{--foglio:#F7F1EA}
+  :root #app{--oh:330}
+  :root:root:root #app #side{margin:0;height:100%;padding-top:0;background:var(--foglio) var(--grain);border-right:2.5px solid var(--ink);box-shadow:6px 0 0 0 var(--hot)}
+  :root:root:root #app #side .panel{background:none}
+  :root:root:root #app #side>header{top:0;padding-top:14px;padding-bottom:6px}
+  :root:root:root #app #side>header::before{top:0;background:var(--foglio) var(--grain)}
+  /* le sezioni: subito sotto logo e ricerca, ferme */
+  :root:root:root #app #side .top{padding-bottom:calc(var(--tabs-h) + 22px)}
+  :root:root:root #app #side .tabs{top:calc(var(--tt) * 1px);left:16px;right:16px;height:var(--tabs-h);transform:none;clip-path:none;border:2px solid var(--ink);box-shadow:4px 4px 0 0 var(--hot)}
+  /* giorni e categorie filtrano gli eventi: nelle altre sezioni non servono */
+  :root:root:root #app:is([data-view="saved"],[data-view="me"]) #side :is(#days,#cats){display:none}
+  :root:root:root #app #side .panel{padding-top:calc((var(--oh) + 4) * 1px)}
+  /* più raccolto: il primo evento deve stare in alto, non in fondo alla colonna */
+  :root:root:root #app #side>header{padding-top:12px;padding-bottom:4px}
+  :root:root:root #app #side #days{margin-top:0;padding-top:2px;padding-bottom:4px}
+  :root:root:root #app #side #days button{height:52px;padding-top:7px}
+  :root:root:root #app #side #cats{margin-top:3px;padding-top:4px;padding-bottom:5px;gap:5px 6px}
+  :root:root:root #app #side #cats button{height:31px;font-size:14.5px}
+  :root:root:root #app #side .phead{margin:8px 0 7px;align-items:center}
+  :root:root:root #app #side .phead h2.sf-title{font-size:34px;line-height:34px;margin:0 12px 0 0}
+  :root:root:root #app #side .phead .lead{margin:0;font-size:14px;line-height:19px}
+  /* partenza e ordine su una riga, gli hashtag sulla loro: così nessuno resta tagliato a metà accanto ai pulsanti */
+  :root:root:root #app #side .tools{margin:0;padding:2px 0 4px;flex-wrap:wrap;gap:6px 14px;overflow:visible;-webkit-mask-image:none;mask-image:none}
+  :root:root:root #app #side .tools .tagsrow{flex:1 1 100%;min-width:0;overflow-x:auto;scrollbar-width:none;padding:0 0 2px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+  :root:root:root #app #side .tools .tagsrow::-webkit-scrollbar{display:none}
+  :root:root:root #app #side .tools .tagsrow button{font-size:19px}
+  :root:root:root #app #side .panel .group{margin:6px 0 10px}
+  /* il bordo del foglio: prove */
+  :root:root:root #app.bd-grigio #side{box-shadow:7px 0 0 0 rgba(10,10,10,.14)}
+  :root:root:root #app.bd-solo #side{box-shadow:none;border-right-width:3px}
+}
+
+/* ===== v44 · per tutti gli schermi: i due tasti accanto alla legenda, il loro foglietto, la foto col lucchetto, la fonte ===== */
+:root .duo{position:absolute;z-index:3;display:flex;gap:6px;align-items:center;height:var(--h,32px)}
+:root .duo__b{position:relative;flex:none;display:inline-flex;align-items:center;height:var(--h,32px);min-width:var(--h,32px);max-width:var(--h,32px);padding:0;border:2px solid var(--ink);border-radius:999px;color:var(--ink);box-shadow:2px 2px 0 0 var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap;font-family:var(--font-block);font-size:15.5px;line-height:1;letter-spacing:.02em;text-transform:lowercase;transition:max-width .42s cubic-bezier(.3,1.25,.5,1),translate .08s,box-shadow .08s}
+:root .duo__b[hidden]{display:none}
+:root .duo__b.is-gira{background:var(--hot)}
+:root .duo__b.is-inst{background:var(--acid)}
+:root .duo__b i{flex:none;display:grid;place-items:center;width:calc(var(--h,32px) - 4px);font-size:18px}
+:root .duo__t{flex:none;padding:0 13px 1px 0;opacity:0;transition:opacity .2s}
+:root .duo.is-largo .duo__b,:root .duo__b.is-on{max-width:280px}
+:root .duo.is-largo .duo__t,:root .duo__b.is-on .duo__t{opacity:1;transition-delay:.05s}
+:root .duo:not(.is-largo) .duo__b.is-zitto{display:none}
+:root .duo__b.is-on{animation:spinta-ciao .75s .4s both}
+:root .duo__b:active,:root .duo__b[aria-expanded="true"]{translate:2px 2px;box-shadow:0 0 0 0 var(--ink)}
+@media (hover:hover){:root .duo__b:hover{translate:-1px -1px;box-shadow:3px 3px 0 0 var(--ink)}:root .duo__b[aria-expanded="true"]:hover{translate:2px 2px;box-shadow:0 0 0 0 var(--ink)}}
+#app.is-placing #duo,#app.is-placing #spintaM{visibility:hidden}
+.place.is-on~.duo,.place.is-on~.spinta-m{display:none}
+@media (prefers-reduced-motion:reduce){:root .duo__b{transition:none}:root .duo__b.is-on{animation:none}}
+
+:root .spinta-m{position:absolute;z-index:9;display:grid;gap:12px;width:min(296px,calc(100% - 16px));padding:14px 14px 16px;background:var(--field) var(--grain);border:2px solid var(--ink);box-shadow:5px 5px 0 0 var(--hot);color:var(--ink)}
+:root .spinta-m[data-k="inst"]{box-shadow:5px 5px 0 0 var(--acid)}
+:root .spinta-m[hidden]{display:none}
+:root .spinta-m::before{content:"";position:absolute;top:-9px;left:calc(var(--px,50%) - 8px);width:14px;height:14px;background:var(--field);border:2px solid var(--ink);border-right:0;border-bottom:0;transform:rotate(45deg)}
+:root .spinta-m__h{margin:0}
+:root .spinta-m__h b{display:block;font-family:var(--font-block);font-weight:400;font-size:25px;line-height:26px;letter-spacing:.02em;text-transform:lowercase}
+:root .spinta-m__h span{display:block;margin-top:3px;font-family:var(--font-hand);font-weight:600;font-size:20px;line-height:21px}
+:root .spinta-m__n{display:flex;gap:8px;align-items:flex-start;margin:0;padding-top:10px;border-top:2px dashed var(--ink);font-family:var(--font-body);font-size:14px;line-height:19px}
+:root .spinta-m__n i{flex:none;font-size:20px}
+:root .spinta-m__n b{overflow-wrap:anywhere}
+:root .spinta-m .inst__passi{margin:0;padding-left:22px;font-family:var(--font-body);font-size:15px;line-height:21px}
+:root .spinta-m .inst__nota{font-family:var(--font-body);font-size:15px;line-height:20px}
+:root .spinta-m .sf-btn--primary{justify-content:center}
+
+:root .gira__o{display:grid;gap:8px}
+:root .gira .gira__o{flex:1 1 100%;grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+:root:root .gira-o{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:42px;padding:8px 12px;background:var(--field);border:2px solid var(--ink);border-radius:0;color:var(--ink);font-family:var(--font-block);font-weight:400;font-size:18px;line-height:20px;letter-spacing:.02em;text-transform:lowercase;text-decoration:none;box-shadow:3px 3px 0 0 var(--ink);cursor:pointer;transform:none}
+:root:root .gira-o i{font-size:22px}
+:root:root .gira-o.is-wa{background:var(--acid)}
+:root:root .gira-o:active{translate:2px 2px;box-shadow:1px 1px 0 0 var(--ink)}
+
+/* la foto col lucchetto: si vede che c'è, e si capisce come si sblocca */
+:root .phlock{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;background:var(--field);border:2px dashed var(--ink);border-radius:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+:root .phlock__i,:root .face.is-lock{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;padding:0;border:2px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);font-size:24px;cursor:pointer}
+:root .face.is-big.is-lock{width:64px;height:64px;margin:0;font-size:30px;box-shadow:3px 3px 0 0 var(--ink);vertical-align:0}
+:root .phlock__i .ti-lock,:root .face.is-lock .ti-lock{position:absolute;right:-8px;bottom:-5px;display:grid;place-items:center;width:25px;height:25px;border:2px solid var(--ink);border-radius:999px;background:var(--acid);font-size:14px}
+:root .phlock__t{flex:1;min-width:0}
+:root .phlock__t b{display:block;font-family:var(--font-block);font-weight:400;font-size:21px;line-height:22px;letter-spacing:.02em;text-transform:lowercase}
+:root .phlock__t small{display:block;margin-top:2px;font-family:var(--font-body);font-size:13.5px;line-height:18px}
+:root .phlock__go{flex:none;font-size:22px}
+:root .phlock:active{translate:1px 1px}
+
+/* da dove viene: il sito e la pagina originale */
+:root .fonte{display:grid;gap:9px;margin:16px 0 6px;padding:10px 12px 12px;background:var(--paper) var(--grain);border:2px solid var(--ink);color:var(--ink)}
+:root .fonte__k{display:flex;align-items:center;gap:7px;font-family:var(--font-block);font-size:17px;line-height:18px;letter-spacing:.03em;text-transform:lowercase}
+:root .fonte__k i{font-size:19px}
+:root .fonte__a{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;color:var(--ink);text-decoration:none}
+:root .fonte__a+.fonte__a{padding-top:9px;border-top:2px dashed var(--ink)}
+:root .fonte__n{flex:1 1 150px;min-width:0}
+:root .fonte__n b{display:block;font-family:var(--font-body);font-weight:800;font-size:16px;line-height:20px;overflow-wrap:anywhere}
+:root .fonte__n em{display:block;font-style:normal;font-family:var(--font-body);font-size:13.5px;line-height:18px;color:var(--grey-ink,#4a4458);overflow-wrap:anywhere}
+:root .fonte__go{flex:none;display:inline-flex;align-items:center;gap:7px;padding:7px 11px 8px;background:var(--acid);border:2px solid var(--ink);box-shadow:2px 2px 0 0 var(--ink);font-family:var(--font-block);font-size:16.5px;line-height:18px;letter-spacing:.02em;text-transform:lowercase;white-space:nowrap}
+:root .fonte__go i{font-size:17px}
+:root .fonte__a+.fonte__a .fonte__go,:root .fonte__a:not(:first-of-type) .fonte__go{background:var(--field)}
+:root .fonte__a:active .fonte__go{translate:2px 2px;box-shadow:0 0 0 0 var(--ink)}
+:root .fonte .ver{display:block;font-style:normal;font-weight:700;font-family:var(--font-body);font-size:13.5px;line-height:18px}
+:root .fonte .ver::before{content:"";display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:5px;background:#0B6B3A}
+:root .fonte .ver.v1::before{background:#C98A00}
+:root .fonte .ver.v0::before{background:#8A8577}
+:root .rep-b{color:var(--danger)}
+
+/* la nota su come si installa stava in corsivo a mano dentro il riquadro del Profilo: testo normale, si legge meglio */
+:root:root .gira .inst__nota,:root:root .gira .inst__passi{margin-top:0;font-family:var(--font-body);font-weight:400;font-size:15px;line-height:21px}
+#app.spinta-fitta #count .count__l{display:none}
