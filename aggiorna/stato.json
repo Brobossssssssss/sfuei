@@ -1,29 +1,29 @@
 {
- "quando": "2026-12-27T17:59:42.533Z",
+ "quando": "2026-12-28T08:47:16.187Z",
  "fonti": {
   "pasolini": {
-   "letti": 20,
-   "entrati": 9,
+   "letti": 19,
+   "entrati": 8,
    "gia_a_mano": 6
   },
   "monfalcone": {
    "letti": 10,
-   "entrati": 8,
+   "entrati": 9,
    "gia_a_mano": 4
   },
   "triestecultura": {
-   "letti": 14,
+   "letti": 9,
    "entrati": 3,
-   "gia_a_mano": 7
+   "gia_a_mano": 5
   },
   "ortoteatro": {
-   "letti": 71,
+   "letti": 66,
    "entrati": 14,
    "gia_a_mano": 21
   },
   "ert": {
    "letti": 126,
-   "entrati": 18,
+   "entrati": 20,
    "gia_a_mano": 24
   },
   "sagrefvg": {
@@ -33,32 +33,32 @@
   },
   "tfvg": {
    "letti": 638,
-   "entrati": 342,
-   "gia_a_mano": 22,
+   "entrati": 311,
+   "gia_a_mano": 21,
    "raccolta_del": "2026-12-23",
    "scartati": {
     "dura più di 45 giorni": 107,
     "luogo non preciso": 43,
     "più comuni": 3
    },
-   "gia_in_altra_fonte": 7
+   "gia_in_altra_fonte": 6
   },
   "proloco": {
-   "letti": 34,
+   "letti": 28,
    "entrati": 3,
    "gia_a_mano": 0,
-   "schede_lette": 0,
+   "schede_lette": 8,
    "scartati": {
     "senza punto sulla mappa": 7,
-    "luogo non preciso": 7,
     "dura più di 45 giorni": 2,
+    "luogo non preciso": 6,
     "data non letta": 1
    },
-   "gia_in_altra_fonte": 6
+   "gia_in_altra_fonte": 5
   }
  },
  "fallimenti": {},
- "totale": 397,
+ "totale": 368,
  "da_controllare": 27,
  "categorie_non_previste": [
   "ortoteatro: Piancavallo"
