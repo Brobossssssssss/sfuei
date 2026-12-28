@@ -1,7 +1,7 @@
 // La rete inciampa mentre si apre il sito: l'elenco delle tessere fallisce due volte, le tessere una volta su tre, eventi.json non arriva.
 // La cartina deve comparire lo stesso (live.js insiste) e gli eventi pure (dalla v44.1 app.js riprova e, se proprio non arrivano, lo dice con «riprova»).
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
-const U = process.env.SITO || 'https://brobossssssssss.github.io/sfuei/';
+const U = process.env.SITO || 'https://sfuei.github.io/';
 const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 (async () => { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } });
   const giro = async (nome, rompi) => { const p = await (await b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'it-IT', timezoneId: 'Europe/Rome' })).newPage(); const n = { idx: 0, tile: 0, buone: 0, ev: 0 }, errs = [];
